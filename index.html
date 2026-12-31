@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Qualidade/Nutrição</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6f5; --surface:#ffffff; --surface2:#eef2f0; --ink:#17211c; --muted:#5d6d64;
+  --line:#dde5e0; --brand:#0c6b4f; --brand2:#0a5740; --brand-soft:#e2f1ea;
+  --amber:#b7791f; --amber-soft:#fdf3e0; --red:#b42318; --red-soft:#fdecea;
+  --sidebar:#0d2b21; --sidebar-ink:#d7e8df; --sidebar-muted:#8fb3a2;
+  --c5:#0c8a5f; --c4:#5aa469; --c3:#e0a526; --c2:#e06c2b; --c1:#c73e2e;
+  --radius:14px; --shadow:0 1px 3px rgba(16,40,30,.08),0 4px 16px rgba(16,40,30,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#101613; --surface:#1a211d; --surface2:#232c27;
+    --ink:#e8efeb; --muted:#9db0a5; --line:#2c3831; --brand:#2fae82; --brand2:#35c192;
+    --brand-soft:#173a2d; --amber:#e0a526; --amber-soft:#3a2f14; --red:#f08075; --red-soft:#3d1d1a;
+    --sidebar:#0a1f17; --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1{font-size:26px;margin:0;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 4px}
+h3{font-size:15px;margin:0}
+p{margin:0}
+a{color:var(--brand)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* ---------- layout ---------- */
+.layout{display:flex;min-height:100vh}
+.sidebar{width:248px;flex:0 0 248px;background:var(--sidebar);color:var(--sidebar-ink);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:22px 14px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.brand{padding:2px 10px 18px;border-bottom:1px solid rgba(255,255,255,.12)}
+.brand .name{font-size:19px;font-weight:800;color:#fff;letter-spacing:-.01em}
+.brand .sub{font-size:12.5px;color:var(--sidebar-muted);margin-top:2px}
+.nav-label{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sidebar-muted);padding:18px 10px 6px}
+.nav-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--sidebar-ink);font-weight:500;text-align:left}
+.nav-btn svg{flex:0 0 19px}
+.nav-btn:hover{background:rgba(255,255,255,.07)}
+.nav-btn.active{background:var(--brand);color:#fff;font-weight:700}
+.sidebar-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.12);font-size:12.5px;color:var(--sidebar-muted);line-height:1.5}
+.sidebar-foot strong{color:#f2c14e}
+.main{flex:1;min-width:0;padding:28px 32px 64px;max-width:1180px;margin:0 auto;width:100%}
+.topbar{display:none}
+.scrim{display:none}
+
+/* ---------- common ---------- */
+.page-head{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.page-head .sub{color:var(--muted);margin-top:4px}
+.head-actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand2);color:#fff}
+.btn.danger{color:var(--red);border-color:var(--line)}
+.btn.danger:hover{border-color:var(--red);color:var(--red)}
+.btn.small{min-height:38px;padding:6px 12px;font-size:13.5px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stats.three{grid-template-columns:repeat(3,1fr)}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.stat .label{font-size:13px;color:var(--muted);font-weight:600}
+.stat .value{font-size:32px;font-weight:800;letter-spacing:-.02em;margin-top:4px;line-height:1.1}
+.stat .hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:13px;font-weight:600}
+.field .req{color:var(--red)}
+input[type=text],input[type=date],input[type=month],input[type=search],select,textarea{
+  min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);width:100%}
+textarea{min-height:76px;resize:vertical}
+input[type=file]{min-height:44px;padding:9px 0;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:2px solid var(--brand-soft)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tab{min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px}
+.tab.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--brand-soft);color:var(--brand)}
+.badge.off{background:var(--surface2);color:var(--muted)}
+.badge.warn{background:var(--amber-soft);color:var(--amber)}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--surface2);font-size:12.5px;font-weight:500;margin:0 4px 4px 0}
+.empty{text-align:center;padding:44px 22px;border:1.5px dashed var(--line);border-radius:var(--radius);background:var(--surface)}
+.empty .big{font-size:18px;font-weight:700;margin-bottom:6px}
+.empty p{color:var(--muted);max-width:520px;margin:0 auto 16px}
+.empty .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.step-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.step-card .n{width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-weight:800;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.step-card.done .n{background:var(--brand);color:#fff}
+.step-card p{color:var(--muted);font-size:13.5px;margin:4px 0 12px}
+.notice{display:flex;gap:10px;background:var(--amber-soft);border:1px solid var(--amber);border-radius:var(--radius);padding:13px 16px;margin-bottom:18px;font-size:14px}
+.notice strong{color:var(--amber)}
+.error-box{background:var(--red-soft);border:1px solid var(--red);color:var(--red);border-radius:10px;padding:11px 14px;margin-bottom:14px;font-weight:600;font-size:14px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.list{display:flex;flex-direction:column;gap:12px}
+.item-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.item-head{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between}
+.item-actions{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+
+/* charts */
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-bottom:14px}
+.legend .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.bar-row{margin-bottom:16px}
+.bar-row .bar-label{display:flex;justify-content:space-between;gap:10px;font-weight:600;margin-bottom:6px;flex-wrap:wrap}
+.stack{display:flex;height:26px;border-radius:8px;overflow:hidden;background:var(--surface2)}
+.stack>div{min-width:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+.rank-bar{height:12px;border-radius:6px;background:var(--surface2);overflow:hidden;margin-top:8px}
+.rank-bar>div{height:100%;background:var(--brand);border-radius:6px}
+.rank-num{font-size:22px;font-weight:800;color:var(--muted);min-width:38px;text-align:center}
+.stars{color:#e0a526;letter-spacing:2px;font-size:16px;white-space:nowrap}
+.stars .off{color:var(--line)}
+
+/* visit form */
+.progress{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.progress .pstep{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted)}
+.progress .pstep .n{width:28px;height:28px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.progress .pstep.on{color:var(--brand)} .progress .pstep.on .n{background:var(--brand);color:#fff}
+.progress .bar{flex:1;min-width:30px;height:2px;background:var(--line)}
+.sector-eval{border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;background:var(--surface)}
+.star-picker{display:flex;gap:4px}
+.star-picker button{width:44px;height:44px;border:0;background:transparent;font-size:30px;line-height:1;color:var(--line);padding:0}
+.star-picker button.on{color:#e0a526}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.thumb{position:relative;width:104px}
+.thumb img{width:104px;height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.thumb button{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1}
+.check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.check-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:44px;cursor:pointer;font-weight:500}
+.check-item input{width:19px;height:19px;accent-color:var(--brand);flex:0 0 auto}
+.check-item:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+
+/* modal + toast */
+.overlay{position:fixed;inset:0;background:rgba(10,25,19,.55);display:flex;align-items:flex-end;justify-content:center;z-index:60;padding:0}
+.modal{background:var(--surface);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:24px 24px calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:720px){.overlay{align-items:center;padding:24px}.modal{border-radius:18px}}
+.modal h2{margin-bottom:14px}
+.modal .foot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--sidebar);color:#fff;padding:12px 20px;border-radius:999px;font-weight:600;font-size:14px;z-index:80;box-shadow:0 8px 28px rgba(0,0,0,.3);max-width:92vw;text-align:center}
+.detail-sector{border-top:1px solid var(--line);padding:14px 0}
+.detail-sector:first-of-type{border-top:0}
+.detail-sector img{width:120px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.report-photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.report-photos img{width:150px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+
+/* mobile */
+@media(max-width:860px){
+  .sidebar{display:none;position:fixed;left:0;top:0;z-index:70;width:272px;flex-basis:272px}
+  body.menu-open .sidebar{display:flex}
+  .scrim{display:none;position:fixed;inset:0;background:rgba(10,25,19,.5);z-index:65}
+  body.menu-open .scrim{display:block}
+  .main{padding:76px 16px 56px}
+  .topbar{display:flex;align-items:center;gap:12px;position:fixed;top:0;left:0;right:0;z-index:50;background:var(--sidebar);color:#fff;padding:10px 14px}
+  .topbar .name{font-weight:800;font-size:17px}
+  .topbar .sub{font-size:12px;color:var(--sidebar-muted)}
+  .burger{width:44px;height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-size:20px;flex:0 0 auto}
+  .stats{grid-template-columns:1fr 1fr}
+  .stats.three{grid-template-columns:1fr 1fr}
+  .steps{grid-template-columns:1fr}
+  .grid2{grid-template-columns:1fr}
+  h1{font-size:23px}
+  .filters .field{flex:1 1 140px}
+  .head-actions .btn{flex:1;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  .sidebar,.topbar,.head-actions,.tabs,.filters,.no-print,.toast{display:none!important}
+  body{background:#fff;color:#000;padding:0}
+  .main{padding:0;max-width:none}
+  .card,.stat,.item-card{box-shadow:none;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button class="burger" id="burger" aria-label="Abrir menu">☰</button>
+  <div><div class="name">Qualidade/Nutrição</div><div class="sub">Avaliação · Sistema de Visitas</div></div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="name">Qualidade/Nutrição</div><div class="sub">Avaliação · Sistema de Visitas</div></div>
+    <div class="nav-label">Menu principal</div>
+    <nav id="navMain"></nav>
+    <div class="nav-label">Administração</div>
+    <nav id="navAdmin"></nav>
+    <div class="sidebar-foot"><strong>Sessão sem salvamento:</strong> nada fica gravado. Ao fechar ou recarregar a página, lojas, setores e visitas voltam a zero.</div>
+  </aside>
+  <main class="main" id="view"></main>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+<script>
+"use strict";
+/* Estado somente em memória: sem banco e sem salvamento. Recarregar zera tudo. */
+var state = { stores: [], sectors: [], visits: [], seq: 1 };
+var ui = {
+  view: "dashboard",
+  dash: { store: "", period: "", tab: "loja" },
+  ranking: { period: "", store: "", tab: "lojas" },
+  history: { q: "", store: "", sector: "", from: "", to: "" },
+  report: { store: "", month: "", generated: false },
+  draft: null
+};
+var NAV_MAIN = [
+  ["dashboard","Dashboard","M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
+  ["ranking","Ranking","M5 20V10M12 20V4M19 20v-7"],
+  ["nova","Nova Visita","M12 5v14M5 12h14"],
+  ["historico","Histórico","M4 6h16M4 12h16M4 18h10"],
+  ["relatorios","Relatórios Mensais","M6 3h9l4 4v14H6zM15 3v4h4"]
+];
+var NAV_ADMIN = [
+  ["setores","Gerenciar Setores","M4 7h16M4 12h16M4 17h16M8 7v10M16 7v10"],
+  ["lojas","Gerenciar Lojas","M4 10l1.5-5h13L20 10M4 10v10h16V10M9 20v-6h6v6"]
+];
+function icon(path){return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function uid(){return state.seq++;}
+function todayISO(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function monthISO(){return todayISO().slice(0,7);}
+function fmtDate(iso){if(!iso)return "—";var p=iso.split("-");return p[2]+"/"+p[1]+"/"+p[0];}
+var MONTHS=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function fmtMonth(mk){if(!mk)return "—";var p=mk.split("-");return MONTHS[Number(p[1])-1]+" de "+p[0];}
+function points(r){return r>=5?4:r===4?3:r===3?2:1;}
+function pointLabel(avg){return avg>=3.5?"Excelente":avg>=2.5?"Bom":avg>=1.5?"Ruim":"Inadequado";}
+function avg(arr){return arr.length?arr.reduce(function(a,b){return a+b;},0)/arr.length:0;}
+function starsHTML(r){var s="";for(var i=1;i<=5;i++)s+='<span class="'+(i<=r?"":"off")+'">★</span>';return '<span class="stars" aria-label="'+r+' de 5 estrelas">'+s+"</span>";}
+function storeById(id){return state.stores.filter(function(s){return s.id===id;})[0]||null;}
+function sectorById(id){return state.sectors.filter(function(s){return s.id===id;})[0]||null;}
+function activeStores(){return state.stores.filter(function(s){return s.active;});}
+function activeSectors(){return state.sectors.filter(function(s){return s.active;});}
+function periods(){var seen={},out=[];state.visits.forEach(function(v){var k=v.date.slice(0,7);if(!seen[k]){seen[k]=1;out.push(k);}});return out.sort().reverse();}
+function toast(msg){var r=document.getElementById("toastRoot");r.innerHTML='<div class="toast">'+esc(msg)+"</div>";setTimeout(function(){r.innerHTML="";},3400);}
+function go(view){ui.view=view;document.body.classList.remove("menu-open");render();window.scrollTo(0,0);}
+
+function renderNav(){
+  function btns(list){return list.map(function(n){
+    return '<button class="nav-btn'+(ui.view===n[0]?" active":"")+'" data-go="'+n[0]+'">'+icon(n[2])+esc(n[1])+"</button>";
+  }).join("");}
+  document.getElementById("navMain").innerHTML=btns(NAV_MAIN);
+  document.getElementById("navAdmin").innerHTML=btns(NAV_ADMIN);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-go]"),function(b){
+    b.addEventListener("click",function(){go(b.getAttribute("data-go"));});
+  });
+}
+document.getElementById("burger").addEventListener("click",function(){document.body.classList.add("menu-open");});
+document.getElementById("scrim").addEventListener("click",function(){document.body.classList.remove("menu-open");});
+
+function head(title,sub,actions){
+  return '<div class="page-head"><div><h1>'+esc(title)+'</h1>'+(sub?'<p class="sub">'+esc(sub)+"</p>":"")+"</div>"+
+    (actions?'<div class="head-actions">'+actions+"</div>":"")+"</div>";
+}
+function emptyBox(big,text,actions){
+  return '<div class="empty"><div class="big">'+esc(big)+"</div><p>"+esc(text)+"</p>"+(actions?'<div class="row">'+actions+"</div>":"")+"</div>";
+}
+function storeOptions(selected,allLabel){
+  return '<option value="">'+esc(allLabel)+"</option>"+state.stores.map(function(s){
+    return '<option value="'+s.id+'"'+(String(selected)===String(s.id)?" selected":"")+">"+esc(s.name)+(s.active?"":" (inativa)")+"</option>";
+  }).join("");
+}
+function periodOptions(selected){
+  return '<option value="">Todos os períodos</option>'+periods().map(function(p){
+    return '<option value="'+p+'"'+(selected===p?" selected":"")+">"+esc(fmtMonth(p))+"</option>";
+  }).join("");
+}
+function filterVisits(storeId,period){
+  return state.visits.filter(function(v){
+    if(storeId && String(v.storeId)!==String(storeId))return false;
+    if(period && v.date.slice(0,7)!==period)return false;
+    return true;
+  });
+}
+function evalsOf(visits){var out=[];visits.forEach(function(v){v.sectors.forEach(function(s){out.push({visit:v,sector:s});});});return out;}
+function downloadHTML(filename,title,body){
+  var html="<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>"+esc(title)+"</title>"+
+    "<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#17211c;line-height:1.5}"+
+    "table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left}img{max-width:180px;border-radius:8px;margin:4px}</style></head><body>"+
+    "<h1>"+esc(title)+"</h1>"+body+"</body></html>";
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+  a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  toast("Relatório baixado. Abra o arquivo e imprima/salve em PDF pelo navegador.");
+}
+
+/* ================= DASHBOARD ================= */
+function onboarding(){
+  var s1=state.sectors.length>0, s2=state.stores.length>0;
+  function card(n,done,title,text,btn){
+    return '<div class="step-card'+(done?" done":"")+'"><div class="n">'+(done?"✓":n)+"</div><h3>"+title+"</h3><p>"+text+"</p>"+btn+"</div>";
+  }
+  return '<div class="steps">'+
+    card(1,s1,"1. Cadastre os setores","Os setores avaliados nas lojas, como açougue, padaria e frios. Crie os seus do zero.",
+      '<button class="btn small'+(s1?"":" primary")+'" data-go2="setores">'+(s1?"Ver setores ("+state.sectors.length+")":"Novo setor")+"</button>")+
+    card(2,s2,"2. Cadastre as lojas","Cada loja com os setores que ela tem. É a partir dela que a visita é montada.",
+      '<button class="btn small'+(s2||!s1?"":" primary")+'" data-go2="lojas">'+(s2?"Ver lojas ("+state.stores.length+")":"Nova loja")+"</button>")+
+    card(3,false,"3. Faça a primeira visita","Escolha a loja, dê nota de 1 a 5 estrelas por setor, anote observações e fotos.",
+      '<button class="btn small'+(s1&&s2?" primary":"")+'" data-go2="nova">Nova visita</button>')+
+  "</div>";
+}
+function distributionRows(groups){
+  /* groups: [{name, counts:{1..5}, total}] */
+  var colors={5:"var(--c5)",4:"var(--c4)",3:"var(--c3)",2:"var(--c2)",1:"var(--c1)"};
+  var legend='<div class="legend">'+[5,4,3,2,1].map(function(r){
+    return '<span><span class="dot" style="background:'+colors[r]+'"></span>'+r+" ★</span>";
+  }).join("")+"</div>";
+  var rows=groups.map(function(g){
+    var segs=[5,4,3,2,1].filter(function(r){return g.counts[r]>0;}).map(function(r){
+      var pct=g.total?(g.counts[r]/g.total*100):0;
+      return '<div style="width:'+pct+'%;background:'+colors[r]+'" title="'+r+' estrelas: '+g.counts[r]+'">'+(pct>=9?g.counts[r]:"")+"</div>";
+    }).join("");
+    return '<div class="bar-row"><div class="bar-label"><span>'+esc(g.name)+'</span><span class="muted small">'+g.total+" avaliaç"+(g.total===1?"ão":"ões")+'</span></div><div class="stack">'+segs+"</div></div>";
+  }).join("");
+  return legend+rows;
+}
+function groupCounts(evals,keyFn){
+  var map={},order=[];
+  evals.forEach(function(e){
+    var k=keyFn(e);
+    if(!map[k]){map[k]={name:k,counts:{1:0,2:0,3:0,4:0,5:0},total:0,pts:[]};order.push(k);}
+    map[k].counts[e.sector.rating]++;map[k].total++;map[k].pts.push(points(e.sector.rating));
+  });
+  return order.map(function(k){return map[k];});
+}
+function viewDashboard(el){
+  var d=ui.dash;
+  var visits=filterVisits(d.store,d.period);
+  var evals=evalsOf(visits);
+  var lojasAval={},setoresAval={};
+  visits.forEach(function(v){lojasAval[v.storeId]=1;});
+  evals.forEach(function(e){setoresAval[e.sector.sectorName]=1;});
+  var periodLabel=d.period?fmtMonth(d.period):fmtMonth(monthISO());
+  var html=head("Dashboard","Visão completa das avaliações das lojas",
+    '<button class="btn" id="dashExport">Exportar PDF</button><button class="btn primary" data-go2="nova">+ Nova Visita</button>');
+  if(state.visits.length===0){
+    html+='<div class="notice"><span>⚠</span><div><strong>Começando do zero.</strong> Nenhuma loja, setor ou visita cadastrada — e nada fica salvo: ao recarregar a página, tudo zera. Gere tudo novo nesta sessão, nesta ordem:</div></div>';
+    html+=onboarding();
+  }
+  html+='<div class="stats">'+
+    '<div class="stat"><div class="label">Total de Visitas</div><div class="value">'+visits.length+'</div><div class="hint">'+(d.store||d.period?"com os filtros aplicados":"nesta sessão")+"</div></div>"+
+    '<div class="stat"><div class="label">Lojas Avaliadas</div><div class="value">'+Object.keys(lojasAval).length+'</div><div class="hint">de '+state.stores.length+" loja(s) cadastrada(s)</div></div>"+
+    '<div class="stat"><div class="label">Setores Avaliados</div><div class="value">'+Object.keys(setoresAval).length+'</div><div class="hint">'+evals.length+" avaliaç"+(evals.length===1?"ão":"ões")+" de setor</div></div>"+
+    '<div class="stat"><div class="label">Período Atual</div><div class="value" style="font-size:21px;padding-top:7px">'+esc(periodLabel)+"</div><div class=\"hint\">"+(d.period?"período filtrado":"mês corrente")+"</div></div>"+
+  "</div>";
+  html+='<div class="filters card" style="padding:16px 20px">'+
+    '<div class="field" style="flex:1 1 200px"><label for="fStore">Loja</label><select id="fStore">'+storeOptions(d.store,"Todas as lojas")+"</select></div>"+
+    '<div class="field" style="flex:1 1 200px"><label for="fPeriod">Período</label><select id="fPeriod">'+periodOptions(d.period)+"</select></div>"+
+    '<button class="btn" id="fClear">Limpar Filtros</button></div>';
+  html+='<div class="tabs" role="tablist">'+
+    [["loja","Por Loja"],["setor","Por Setor"],["comparativo","Comparativo"]].map(function(t){
+      return '<button class="tab'+(d.tab===t[0]?" active":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>";
+    }).join("")+"</div>";
+  if(evals.length===0){
+    html+=emptyBox("Nenhuma avaliação para mostrar",
+      state.visits.length===0?"Quando você registrar a primeira visita, a distribuição de classificações aparece aqui.":"Nenhuma visita bate com os filtros escolhidos. Limpe os filtros para ver tudo.",
+      state.visits.length===0?'<button class="btn primary" data-go2="nova">Registrar visita</button>':'<button class="btn" id="fClear2">Limpar filtros</button>');
+  }else if(d.tab==="loja"){
+    html+='<div class="card"><h2>Distribuição de Classificações por Loja</h2><p class="muted small" style="margin-bottom:14px">Quantidade de avaliações de setor em cada nota, de 1 a 5 estrelas.</p>'+
+      distributionRows(groupCounts(evals,function(e){return e.visit.storeName;}))+"</div>";
+  }else if(d.tab==="setor"){
+    html+='<div class="card"><h2>Distribuição de Classificações por Setor</h2><p class="muted small" style="margin-bottom:14px">Quantidade de avaliações em cada nota, de 1 a 5 estrelas.</p>'+
+      distributionRows(groupCounts(evals,function(e){return e.sector.sectorName;}))+"</div>";
+  }else{
+    var groups=groupCounts(evals,function(e){return e.visit.storeName;});
+    var visitCount={};visits.forEach(function(v){visitCount[v.storeName]=(visitCount[v.storeName]||0)+1;});
+    groups.sort(function(a,b){return avg(b.pts)-avg(a.pts);});
+    html+='<div class="card"><h2>Comparativo entre lojas</h2><p class="muted small" style="margin-bottom:8px">Pontuação média: 5★ = 4 pts, 4★ = 3, 3★ = 2, 2★/1★ = 1.</p><table><thead><tr><th>Loja</th><th>Visitas</th><th>Avaliações</th><th>Média</th><th>Classificação</th></tr></thead><tbody>'+
+      groups.map(function(g){var m=avg(g.pts);return "<tr><td><strong>"+esc(g.name)+"</strong></td><td>"+(visitCount[g.name]||0)+"</td><td>"+g.total+"</td><td>"+m.toFixed(2).replace(".",",")+" pts</td><td>"+pointLabel(m)+"</td></tr>";}).join("")+
+      "</tbody></table></div>";
+  }
+  el.innerHTML=html;
+  bindGo2(el);
+  document.getElementById("fStore").addEventListener("change",function(e){d.store=e.target.value;render();});
+  document.getElementById("fPeriod").addEventListener("change",function(e){d.period=e.target.value;render();});
+  function clear(){d.store="";d.period="";render();}
+  document.getElementById("fClear").addEventListener("click",clear);
+  var c2=document.getElementById("fClear2");if(c2)c2.addEventListener("click",clear);
+  Array.prototype.forEach.call(el.querySelectorAll("[data-tab]"),function(b){
+    b.addEventListener("click",function(){d.tab=b.getAttribute("data-tab");render();});
+  });
+  document.getElementById("dashExport").addEventListener("click",function(){
+    if(state.visits.length===0){toast("Nada para exportar ainda: registre uma visita primeiro.");return;}
+    var groups=groupCounts(evals,function(e){return e.visit.storeName;});
+    var body="<p>Gerado em "+fmtDate(todayISO())+" · "+visits.length+" visita(s) · "+evals.length+" avaliações de setor</p>"+
+      "<table><tr><th>Loja</th><th>Avaliações</th><th>5★</th><th>4★</th><th>3★</th><th>2★</th><th>1★</th><th>Média (pts)</th></tr>"+
+      groups.map(function(g){return "<tr><td>"+esc(g.name)+"</td><td>"+g.total+"</td><td>"+g.counts[5]+"</td><td>"+g.counts[4]+"</td><td>"+g.counts[3]+"</td><td>"+g.counts[2]+"</td><td>"+g.counts[1]+"</td><td>"+avg(g.pts).toFixed(2).replace(".",",")+"</td></tr>";}).join("")+"</table>";
+    downloadHTML("dashboard-qualidade-nutricao.html","Dashboard — Qualidade/Nutrição",body);
+  });
+}
+function bindGo2(root){
+  Array.prototype.forEach.call(root.querySelectorAll("[data-go2]"),function(b){
+    b.addEventListener("click",function(){
+      var v=b.getAttribute("data-go2");
+      if(v==="nova")startVisit();
+      else go(v);
+    });
+  });
+}
+
+/* ================= RANKING ================= */
+function rankGroups(evals,keyFn){
+  var groups=groupCounts(evals,keyFn);
+  groups.forEach(function(g){g.mean=avg(g.pts);});
+  groups.sort(function(a,b){return b.mean-a.mean||b.total-a.total;});
+  return groups;
+}
+function rankList(groups,unit){
+  if(!groups.length)return emptyBox("Sem avaliações neste recorte","Registre visitas ou ajuste os filtros para montar o ranking.",'<button class="btn primary" data-go2="nova">Registrar visita</button>');
+  return '<div class="list">'+groups.map(function(g,i){
+    return '<div class="item-card"><div style="display:flex;gap:14px;align-items:flex-start">'+
+      '<div class="rank-num">'+(i+1)+'º</div><div style="flex:1;min-width:0">'+
+      '<div class="item-head"><h3>'+esc(g.name)+'</h3><span class="badge">'+pointLabel(g.mean)+"</span></div>"+
+      '<p class="muted small">'+g.total+" avaliaç"+(g.total===1?"ão":"ões")+" · média de <strong>"+g.mean.toFixed(2).replace(".",",")+" pts</strong> de 4</p>"+
+      '<div class="rank-bar"><div style="width:'+(g.mean/4*100)+'%"></div></div>'+
+      "</div></div></div>";
+  }).join("")+"</div>";
+}
+function viewRanking(el){
+  var r=ui.ranking;
+  var visits=filterVisits("",r.period);
+  var evals=evalsOf(visits);
+  var storeGroups=rankGroups(evals,function(e){return e.visit.storeName;});
+  var sectorEvals=r.store?evals.filter(function(e){return String(e.visit.storeId)===String(r.store);}):evals;
+  var sectorGroups=rankGroups(sectorEvals,function(e){return e.sector.sectorName;});
+  var html=head("Ranking de Desempenho","Classificação das lojas e setores por pontuação",
+    '<button class="btn" id="rankExport">Exportar Ranking</button>');
+  html+='<div class="filters card" style="padding:16px 20px">'+
+    '<div class="field" style="flex:1 1 200px"><label for="rPeriod">Período</label><select id="rPeriod">'+periodOptions(r.period)+"</select></div>"+
+    '<div class="field" style="flex:1 1 200px"><label for="rStore">Loja (para setores)</label><select id="rStore">'+storeOptions(r.store,"Todas as lojas")+"</select></div></div>";
+  html+='<div class="card" style="margin-bottom:18px;padding:16px 20px"><h3 style="margin-bottom:8px">Legenda de pontuação</h3>'+
+    '<div class="legend" style="margin:0"><span><span class="dot" style="background:var(--c5)"></span>Excelente · 4 pts (5★)</span>'+
+    '<span><span class="dot" style="background:var(--c4)"></span>Bom · 3 pts (4★)</span>'+
+    '<span><span class="dot" style="background:var(--c3)"></span>Ruim · 2 pts (3★)</span>'+
+    '<span><span class="dot" style="background:var(--c1)"></span>Inadequado · 1 pt (2★/1★)</span></div></div>';
+  html+='<div class="tabs">'+[["lojas","Ranking de Lojas"],["setores","Ranking por Setor"]].map(function(t){
+    return '<button class="tab'+(r.tab===t[0]?" active":"")+'" data-rtab="'+t[0]+'">'+t[1]+"</button>";
+  }).join("")+"</div>";
+  if(state.visits.length===0){
+    html+=emptyBox("Ranking vazio","Ainda não há visitas nesta sessão. Cadastre setores e lojas, registre a primeira visita e o ranking aparece aqui.",
+      '<button class="btn" data-go2="setores">Gerenciar setores</button><button class="btn primary" data-go2="nova">Nova visita</button>');
+  }else{
+    html+=r.tab==="lojas"?rankList(storeGroups):rankList(sectorGroups);
+  }
+  el.innerHTML=html;
+  bindGo2(el);
+  document.getElementById("rPeriod").addEventListener("change",function(e){r.period=e.target.value;render();});
+  document.getElementById("rStore").addEventListener("change",function(e){r.store=e.target.value;render();});
+  Array.prototype.forEach.call(el.querySelectorAll("[data-rtab]"),function(b){
+    b.addEventListener("click",function(){r.tab=b.getAttribute("data-rtab");render();});
+  });
+  document.getElementById("rankExport").addEventListener("click",function(){
+    if(state.visits.length===0){toast("Nada para exportar ainda: registre uma visita primeiro.");return;}
+    function tbl(groups){return "<table><tr><th>Posição</th><th>Nome</th><th>Avaliações</th><th>Média (pts)</th><th>Classificação</th></tr>"+
+      groups.map(function(g,i){return "<tr><td>"+(i+1)+"º</td><td>"+esc(g.name)+"</td><td>"+g.total+"</td><td>"+g.mean.toFixed(2).replace(".",",")+"</td><td>"+pointLabel(g.mean)+"</td></tr>";}).join("")+"</table>";}
+    downloadHTML("ranking-qualidade-nutricao.html","Ranking de Desempenho — Qualidade/Nutrição",
+      "<p>Gerado em "+fmtDate(todayISO())+(r.period?" · "+fmtMonth(r.period):" · todos os períodos")+"</p><h2>Lojas</h2>"+tbl(storeGroups)+"<h2>Setores</h2>"+tbl(sectorGroups));
+  });
+}
+/* ================= NOVA VISITA ================= */
+function startVisit(editVisit){
+  if(editVisit){
+    ui.draft={editingId:editVisit.id,step:1,storeId:editVisit.storeId,date:editVisit.date,responsible:editVisit.responsible,
+      items:editVisit.sectors.map(function(s){return {sectorId:s.sectorId,sectorName:s.sectorName,rating:s.rating,observations:s.observations,corrective:s.corrective,images:s.images.slice()};}),
+      error:"",showAdd:false};
+  }else{
+    ui.draft={editingId:null,step:1,storeId:"",date:todayISO(),responsible:"",items:[],error:"",showAdd:false};
+  }
+  go("nova");
+}
+function draftStore(){return ui.draft&&ui.draft.storeId?storeById(Number(ui.draft.storeId)):null;}
+function viewNova(el){
+  if(!ui.draft)ui.draft={editingId:null,step:1,storeId:"",date:todayISO(),responsible:"",items:[],error:"",showAdd:false};
+  var d=ui.draft;
+  var html=head(d.editingId?"Editar Visita":"Nova Visita",d.step===1?"Passo 1 de 2 — informações da visita":"Passo 2 de 2 — avaliação dos setores");
+  html+='<div class="progress"><span class="pstep'+(d.step===1?" on":"")+'"><span class="n">1</span> Informações da Visita</span><span class="bar"></span>'+
+        '<span class="pstep'+(d.step===2?" on":"")+'"><span class="n">2</span> Avaliação</span></div>';
+  if(d.error)html+='<div class="error-box" role="alert">'+esc(d.error)+"</div>";
+  if(activeStores().length===0 && !d.editingId){
+    html+=emptyBox("Nenhuma loja ativa para visitar",
+      state.stores.length===0?"Antes da primeira visita, cadastre os setores e depois a loja com os setores dela. Tudo fica só nesta sessão.":"Suas lojas estão inativas. Ative uma loja ou cadastre uma nova para registrar a visita.",
+      '<button class="btn" data-go2="setores">Gerenciar setores</button><button class="btn primary" data-go2="lojas">Gerenciar lojas</button>');
+    el.innerHTML=html;bindGo2(el);return;
+  }
+  if(d.step===1){
+    html+='<div class="card"><h2>Informações da Visita</h2><p class="muted small" style="margin-bottom:16px">Escolha a loja: os setores dela entram automaticamente na avaliação.</p>'+
+      '<div class="grid2">'+
+      '<div class="field"><label for="vStore">Loja <span class="req">*</span></label><select id="vStore"><option value="">Selecione a loja…</option>'+
+        activeStores().map(function(s){return '<option value="'+s.id+'"'+(String(d.storeId)===String(s.id)?" selected":"")+">"+esc(s.name)+" ("+s.sectorIds.length+" setores)</option>";}).join("")+
+        (d.editingId&&draftStore()&&!draftStore().active?'<option value="'+draftStore().id+'" selected>'+esc(draftStore().name)+" (inativa)</option>":"")+
+      "</select></div>"+
+      '<div class="field"><label for="vDate">Data da Visita <span class="req">*</span></label><input type="date" id="vDate" value="'+esc(d.date)+'"></div>'+
+      '<div class="field" style="grid-column:1/-1"><label for="vResp">Responsável pela Avaliação <span class="req">*</span></label>'+
+      '<input type="text" id="vResp" placeholder="Nome do responsável" value="'+esc(d.responsible)+'" autocomplete="name"></div>'+
+      "</div>"+
+      '<div style="display:flex;justify-content:flex-end;margin-top:20px"><button class="btn primary" id="vNext">Continuar para Avaliação →</button></div></div>';
+    el.innerHTML=html;bindGo2(el);
+    document.getElementById("vNext").addEventListener("click",function(){
+      d.storeId=document.getElementById("vStore").value;
+      d.date=document.getElementById("vDate").value;
+      d.responsible=document.getElementById("vResp").value.trim();
+      if(!d.storeId){d.error="Selecione a loja da visita.";render();return;}
+      if(!d.date){d.error="Informe a data da visita.";render();return;}
+      if(!d.responsible){d.error="Informe o responsável pela avaliação.";render();return;}
+      var store=draftStore();
+      if(!d.editingId || d._storeChanged!==String(d.storeId)){
+        if(!d.editingId || d.items.length===0){
+          d.items=store.sectorIds.map(function(id){var s=sectorById(id);return s?{sectorId:s.id,sectorName:s.name,rating:0,observations:"",corrective:"",images:[]}:null;}).filter(Boolean);
+        }
+      }
+      d._storeChanged=String(d.storeId);
+      d.error="";d.step=2;render();window.scrollTo(0,0);
+    });
+    return;
+  }
+  /* passo 2 */
+  var store=draftStore();
+  var rated=d.items.filter(function(i){return i.rating>0;}).length;
+  html+='<div class="page-head" style="margin-bottom:14px"><div><h2 style="font-size:21px">Avaliação — '+esc(store?store.name:"")+'</h2>'+
+    '<p class="sub">'+d.items.length+" setor(es) na avaliação · "+rated+" classificado(s) · "+fmtDate(d.date)+" · "+esc(d.responsible)+"</p></div>"+
+    '<div class="head-actions"><button class="btn" id="vAdd">+ Adicionar Setores</button></div></div>';
+  if(d.showAdd){
+    var inDraft={};d.items.forEach(function(i){inDraft[i.sectorId]=1;});
+    var avail=activeSectors().filter(function(s){return !inDraft[s.id];});
+    html+='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Adicionar setor à avaliação</h3>'+
+      (avail.length?'<div style="display:flex;flex-wrap:wrap;gap:8px">'+avail.map(function(s){
+        return '<button class="btn small" data-add-sector="'+s.id+'">+ '+esc(s.name)+"</button>";
+      }).join("")+"</div>":'<p class="muted">Todos os setores ativos já estão nesta avaliação.</p>')+"</div>";
+  }
+  if(d.items.length===0){
+    html+=emptyBox("Nenhum setor nesta avaliação","Esta loja não tem setores vinculados. Adicione setores pelo botão acima ou vincule setores à loja em Gerenciar Lojas.",
+      '<button class="btn primary" id="vAdd2">Adicionar setores</button>');
+  }
+  html+=d.items.map(function(item,idx){
+    return '<section class="sector-eval"><div class="item-head"><h3>'+esc(item.sectorName)+"</h3>"+
+      (item.rating>0?'<span class="badge">✓ Setor classificado · '+item.rating+'★</span>':'<span class="badge warn">Aguardando nota</span>')+"</div>"+
+      '<div class="field" style="margin-top:12px"><label>Nota <span class="req">*</span></label><div class="star-picker" role="radiogroup" aria-label="Nota do setor '+esc(item.sectorName)+'">'+
+      [1,2,3,4,5].map(function(r){return '<button type="button" class="'+(r<=item.rating?"on":"")+'" data-rate="'+idx+":"+r+'" aria-label="'+r+' estrela'+(r>1?"s":"")+'">★</button>';}).join("")+
+      "</div></div>"+
+      '<div class="grid2" style="margin-top:6px">'+
+      '<div class="field"><label for="obs'+idx+'">Observações</label><textarea id="obs'+idx+'" data-obs="'+idx+'" placeholder="O que foi observado neste setor…">'+esc(item.observations)+"</textarea></div>"+
+      '<div class="field"><label for="corr'+idx+'">Ações Corretivas</label><textarea id="corr'+idx+'" data-corr="'+idx+'" placeholder="O que precisa ser corrigido…">'+esc(item.corrective)+"</textarea></div>"+
+      "</div>"+
+      '<div class="field" style="margin-top:12px"><label for="img'+idx+'">Imagens (opcional)</label>'+
+      '<input type="file" id="img'+idx+'" data-img="'+idx+'" accept="image/*" multiple>'+
+      '<span class="muted small">As fotos ficam só como prévia nesta sessão; nada é enviado nem salvo.</span>'+
+      (item.images.length?'<div class="thumbs">'+item.images.map(function(im,j){
+        return '<div class="thumb"><img src="'+im.url+'" alt="Foto do setor '+esc(item.sectorName)+'"><button type="button" data-del-img="'+idx+":"+j+'" aria-label="Remover foto">×</button></div>';
+      }).join("")+"</div>":"")+
+      "</div>"+
+      '<div style="margin-top:12px"><button class="btn small danger" data-del-sector="'+idx+'">Remover setor desta visita</button></div>'+
+      "</section>";
+  }).join("");
+  html+='<div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:6px">'+
+    '<button class="btn" id="vBack">← Voltar</button>'+
+    '<button class="btn primary" id="vSave">'+(d.editingId?"Salvar alterações":"Salvar visita")+"</button></div>"+
+    '<p class="muted small" style="margin-top:10px">Salvar aqui guarda só nesta sessão: ao recarregar a página, a visita some junto com todo o resto.</p>';
+  el.innerHTML=html;bindGo2(el);
+  function syncText(){
+    Array.prototype.forEach.call(el.querySelectorAll("[data-obs]"),function(t){d.items[Number(t.getAttribute("data-obs"))].observations=t.value;});
+    Array.prototype.forEach.call(el.querySelectorAll("[data-corr]"),function(t){d.items[Number(t.getAttribute("data-corr"))].corrective=t.value;});
+  }
+  document.getElementById("vAdd").addEventListener("click",function(){syncText();d.showAdd=!d.showAdd;render();});
+  var add2=document.getElementById("vAdd2");
+  if(add2)add2.addEventListener("click",function(){d.showAdd=true;render();});
+  Array.prototype.forEach.call(el.querySelectorAll("[data-add-sector]"),function(b){
+    b.addEventListener("click",function(){syncText();var s=sectorById(Number(b.getAttribute("data-add-sector")));
+      if(s)d.items.push({sectorId:s.id,sectorName:s.name,rating:0,observations:"",corrective:"",images:[]});
+      d.showAdd=false;render();});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-rate]"),function(b){
+    b.addEventListener("click",function(){syncText();var p=b.getAttribute("data-rate").split(":");
+      d.items[Number(p[0])].rating=Number(p[1]);d.error="";render();});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-del-sector]"),function(b){
+    b.addEventListener("click",function(){syncText();d.items.splice(Number(b.getAttribute("data-del-sector")),1);render();});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-img]"),function(inp){
+    inp.addEventListener("change",function(){
+      syncText();var idx=Number(inp.getAttribute("data-img"));
+      Array.prototype.forEach.call(inp.files,function(f){
+        if(f.type.indexOf("image/")===0)d.items[idx].images.push({url:URL.createObjectURL(f),name:f.name});
+      });
+      render();
+    });
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-del-img]"),function(b){
+    b.addEventListener("click",function(){syncText();var p=b.getAttribute("data-del-img").split(":");
+      d.items[Number(p[0])].images.splice(Number(p[1]),1);render();});
+  });
+  document.getElementById("vBack").addEventListener("click",function(){syncText();d.step=1;d.error="";render();});
+  document.getElementById("vSave").addEventListener("click",function(){
+    syncText();
+    if(d.items.length===0){d.error="Adicione pelo menos um setor à avaliação.";render();window.scrollTo(0,0);return;}
+    var missing=d.items.filter(function(i){return !i.rating;});
+    if(missing.length){d.error="Dê nota a todos os setores. Falta: "+missing.map(function(i){return i.sectorName;}).join(", ")+".";render();window.scrollTo(0,0);return;}
+    var visit={id:d.editingId||uid(),storeId:Number(d.storeId),storeName:store?store.name:"",date:d.date,responsible:d.responsible,
+      sectors:d.items.map(function(i){return {sectorId:i.sectorId,sectorName:i.sectorName,rating:i.rating,observations:i.observations.trim(),corrective:i.corrective.trim(),images:i.images};})};
+    if(d.editingId){
+      var pos=state.visits.findIndex(function(v){return v.id===d.editingId;});
+      if(pos>=0)state.visits[pos]=visit;
+      toast("Visita atualizada nesta sessão.");
+    }else{
+      state.visits.unshift(visit);
+      toast("Visita registrada nesta sessão.");
+    }
+    ui.draft=null;go("historico");
+  });
+}
+/* ================= HISTÓRICO ================= */
+function visitSummary(v){
+  var counts={};v.sectors.forEach(function(s){counts[s.rating]=(counts[s.rating]||0)+1;});
+  return [5,4,3,2,1].filter(function(r){return counts[r];}).map(function(r){return counts[r]+"× "+r+"★";}).join(" · ");
+}
+function viewHistorico(el){
+  var h=ui.history;
+  var list=state.visits.filter(function(v){
+    if(h.q){var q=h.q.toLowerCase();if(v.storeName.toLowerCase().indexOf(q)<0&&v.responsible.toLowerCase().indexOf(q)<0)return false;}
+    if(h.store&&String(v.storeId)!==String(h.store))return false;
+    if(h.sector&&!v.sectors.some(function(s){return String(s.sectorId)===String(h.sector)||s.sectorName===h.sector;}))return false;
+    if(h.from&&v.date<h.from)return false;
+    if(h.to&&v.date>h.to)return false;
+    return true;
+  }).slice().sort(function(a,b){return b.date<a.date?-1:1;});
+  var html=head("Histórico de Visitas","Consulte e gerencie todas as avaliações realizadas",
+    '<button class="btn" id="histExport">Exportar Consolidado</button><button class="btn primary" data-go2="nova">+ Nova Visita</button>');
+  html+='<div class="filters card" style="padding:16px 20px">'+
+    '<div class="field" style="flex:2 1 200px"><label for="hQ">Buscar</label><input type="search" id="hQ" placeholder="Responsável ou loja…" value="'+esc(h.q)+'"></div>'+
+    '<div class="field" style="flex:1 1 150px"><label for="hStore">Loja</label><select id="hStore">'+storeOptions(h.store,"Todas as lojas")+"</select></div>"+
+    '<div class="field" style="flex:1 1 150px"><label for="hSector">Setor</label><select id="hSector"><option value="">Todos os setores</option>'+
+      state.sectors.map(function(s){return '<option value="'+s.id+'"'+(String(h.sector)===String(s.id)?" selected":"")+">"+esc(s.name)+"</option>";}).join("")+"</select></div>"+
+    '<div class="field"><label for="hFrom">Data inicial</label><input type="date" id="hFrom" value="'+esc(h.from)+'"></div>'+
+    '<div class="field"><label for="hTo">Data final</label><input type="date" id="hTo" value="'+esc(h.to)+'"></div>'+
+    '<button class="btn" id="hClear">Limpar</button></div>';
+  html+='<p class="muted" style="margin-bottom:14px"><strong style="color:var(--ink)">'+list.length+"</strong> visita(s) encontrada(s)"+
+    (state.visits.length!==list.length?" de "+state.visits.length+" nesta sessão":"")+"</p>";
+  if(state.visits.length===0){
+    html+=emptyBox("Nenhuma visita registrada","O histórico começa vazio, como todo o app. Registre a primeira visita para ela aparecer aqui — só nesta sessão.",
+      '<button class="btn primary" data-go2="nova">Registrar visita</button>');
+  }else if(list.length===0){
+    html+=emptyBox("Nada com esses filtros","Nenhuma visita bate com a busca. Ajuste ou limpe os filtros.",'<button class="btn" id="hClear2">Limpar filtros</button>');
+  }else{
+    html+='<div class="list">'+list.map(function(v){
+      var mean=avg(v.sectors.map(function(s){return points(s.rating);}));
+      return '<article class="item-card"><div class="item-head"><div><h3 style="font-size:17px">'+esc(v.storeName)+'</h3>'+
+        '<p class="muted small">'+fmtDate(v.date)+" · "+esc(v.responsible)+" · "+v.sectors.length+" setor(es)</p></div>"+
+        '<span class="badge">'+mean.toFixed(2).replace(".",",")+" pts · "+pointLabel(mean)+"</span></div>"+
+        '<p style="margin-top:10px">'+starsHTML(Math.round(avg(v.sectors.map(function(s){return s.rating;}))))+
+        ' <span class="muted small">'+esc(visitSummary(v))+"</span></p>"+
+        '<p style="margin-top:8px">'+v.sectors.map(function(s){return '<span class="chip">'+esc(s.sectorName)+" "+s.rating+"★</span>";}).join("")+"</p>"+
+        '<div class="item-actions" style="margin-top:12px">'+
+        '<button class="btn small" data-view-visit="'+v.id+'">Ver</button>'+
+        '<button class="btn small" data-edit-visit="'+v.id+'">Editar</button>'+
+        '<button class="btn small danger" data-del-visit="'+v.id+'">Excluir</button></div></article>';
+    }).join("")+"</div>";
+  }
+  el.innerHTML=html;bindGo2(el);
+  document.getElementById("hQ").addEventListener("input",function(e){h.q=e.target.value;var pos=e.target.selectionStart;render();
+    var inp=document.getElementById("hQ");inp.focus();inp.setSelectionRange(pos,pos);});
+  document.getElementById("hStore").addEventListener("change",function(e){h.store=e.target.value;render();});
+  document.getElementById("hSector").addEventListener("change",function(e){h.sector=e.target.value;render();});
+  document.getElementById("hFrom").addEventListener("change",function(e){h.from=e.target.value;render();});
+  document.getElementById("hTo").addEventListener("change",function(e){h.to=e.target.value;render();});
+  function clear(){ui.history={q:"",store:"",sector:"",from:"",to:""};render();}
+  document.getElementById("hClear").addEventListener("click",clear);
+  var c2=document.getElementById("hClear2");if(c2)c2.addEventListener("click",clear);
+  Array.prototype.forEach.call(el.querySelectorAll("[data-view-visit]"),function(b){
+    b.addEventListener("click",function(){showVisit(Number(b.getAttribute("data-view-visit")));});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-edit-visit]"),function(b){
+    b.addEventListener("click",function(){var v=state.visits.filter(function(x){return x.id===Number(b.getAttribute("data-edit-visit"));})[0];if(v)startVisit(v);});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-del-visit]"),function(b){
+    b.addEventListener("click",function(){
+      var v=state.visits.filter(function(x){return x.id===Number(b.getAttribute("data-del-visit"));})[0];
+      confirmModal("Excluir visita?","A visita à loja "+(v?v.storeName:"")+" de "+(v?fmtDate(v.date):"")+" será removida desta sessão.",function(){
+        state.visits=state.visits.filter(function(x){return x.id!==v.id;});toast("Visita excluída.");render();
+      });
+    });
+  });
+  document.getElementById("histExport").addEventListener("click",function(){
+    if(!list.length){toast("Nada para exportar com esses filtros.");return;}
+    var body="<p>Gerado em "+fmtDate(todayISO())+" · "+list.length+" visita(s)</p>"+
+      list.map(function(v){
+        return "<h2>"+esc(v.storeName)+" — "+fmtDate(v.date)+"</h2><p>Responsável: "+esc(v.responsible)+"</p>"+
+          "<table><tr><th>Setor</th><th>Nota</th><th>Observações</th><th>Ações corretivas</th></tr>"+
+          v.sectors.map(function(s){return "<tr><td>"+esc(s.sectorName)+"</td><td>"+s.rating+"★</td><td>"+esc(s.observations||"—")+"</td><td>"+esc(s.corrective||"—")+"</td></tr>";}).join("")+"</table>";
+      }).join("");
+    downloadHTML("historico-consolidado.html","Histórico Consolidado — Qualidade/Nutrição",body);
+  });
+}
+function showVisit(id){
+  var v=state.visits.filter(function(x){return x.id===id;})[0];if(!v)return;
+  var mean=avg(v.sectors.map(function(s){return points(s.rating);}));
+  openModal("<h2>"+esc(v.storeName)+'</h2><p class="muted" style="margin-bottom:6px">'+fmtDate(v.date)+" · "+esc(v.responsible)+
+    " · média "+mean.toFixed(2).replace(".",",")+" pts ("+pointLabel(mean)+")</p>"+
+    v.sectors.map(function(s){
+      return '<div class="detail-sector"><div class="item-head"><h3>'+esc(s.sectorName)+"</h3>"+starsHTML(s.rating)+"</div>"+
+        (s.observations?'<p style="margin-top:8px"><strong>Observações:</strong> '+esc(s.observations)+"</p>":"")+
+        (s.corrective?'<p style="margin-top:6px"><strong>Ações corretivas:</strong> '+esc(s.corrective)+"</p>":"")+
+        (s.images.length?'<div class="report-photos">'+s.images.map(function(im){return '<img src="'+im.url+'" alt="Foto do setor '+esc(s.sectorName)+'">';}).join("")+"</div>":"")+
+        "</div>";
+    }).join("")+
+    '<div class="foot"><button class="btn" data-close>Fechar</button><button class="btn primary" id="mEdit">Editar visita</button></div>');
+  document.getElementById("mEdit").addEventListener("click",function(){closeModal();startVisit(v);});
+}
+
+/* ================= RELATÓRIOS MENSAIS ================= */
+function viewRelatorios(el){
+  var r=ui.report;
+  if(!r.month)r.month=monthISO();
+  var html=head("Relatórios Mensais","Gere relatórios mensais detalhados por loja");
+  if(state.stores.length===0){
+    html+=emptyBox("Nenhuma loja cadastrada","Cadastre setores e lojas e registre visitas; depois o relatório mensal de cada loja sai daqui.",
+      '<button class="btn" data-go2="setores">Gerenciar setores</button><button class="btn primary" data-go2="lojas">Gerenciar lojas</button>');
+    el.innerHTML=html;bindGo2(el);return;
+  }
+  html+='<div class="card" style="margin-bottom:18px"><h2 style="margin-bottom:14px">Selecionar Loja e Período</h2>'+
+    '<div class="filters" style="margin:0">'+
+    '<div class="field" style="flex:1 1 220px"><label for="repStore">Loja <span class="req">*</span></label><select id="repStore">'+storeOptions(r.store,"Selecione a loja…")+"</select></div>"+
+    '<div class="field" style="flex:1 1 180px"><label for="repMonth">Mês <span class="req">*</span></label><input type="month" id="repMonth" value="'+esc(r.month)+'"></div>'+
+    '<button class="btn primary" id="repGen">Gerar Relatório</button></div></div>';
+  if(r.generated&&r.store){
+    var store=storeById(Number(r.store));
+    var visits=state.visits.filter(function(v){return String(v.storeId)===String(r.store)&&v.date.slice(0,7)===r.month;})
+      .sort(function(a,b){return a.date<b.date?-1:1;});
+    var evals=evalsOf(visits);
+    var bySector=rankGroups(evals,function(e){return e.sector.sectorName;});
+    html+='<div class="card" id="reportCard"><div class="item-head"><div><h2>Relatório — '+esc(store?store.name:"")+'</h2>'+
+      '<p class="muted">'+esc(fmtMonth(r.month))+" · "+visits.length+" visita(s) · "+evals.length+" avaliações de setor</p></div>"+
+      '<div class="head-actions no-print"><button class="btn small primary" id="repDownload">Baixar relatório (para PDF)</button></div></div>';
+    if(!visits.length){
+      html+='<p style="margin-top:16px" class="muted">Nenhuma visita registrada nesta loja em '+esc(fmtMonth(r.month))+'. Registre uma visita com data nesse mês para o relatório ter conteúdo.</p>';
+    }else{
+      var mean=avg(evals.map(function(e){return points(e.sector.rating);}));
+      html+='<p style="margin-top:14px">Pontuação média do mês: <strong>'+mean.toFixed(2).replace(".",",")+" pts</strong> ("+pointLabel(mean)+")</p>";
+      html+='<h3 style="margin:20px 0 8px">Médias por setor</h3><table><thead><tr><th>Setor</th><th>Avaliações</th><th>Média</th><th>Classificação</th></tr></thead><tbody>'+
+        bySector.map(function(g){return "<tr><td><strong>"+esc(g.name)+"</strong></td><td>"+g.total+"</td><td>"+g.mean.toFixed(2).replace(".",",")+" pts</td><td>"+pointLabel(g.mean)+"</td></tr>";}).join("")+
+        "</tbody></table>";
+      html+='<h3 style="margin:22px 0 4px">Visitas do período</h3>'+
+        visits.map(function(v){
+          return '<div class="detail-sector"><div class="item-head"><h3>'+fmtDate(v.date)+'</h3><span class="muted small">'+esc(v.responsible)+"</span></div>"+
+            v.sectors.map(function(s){
+              return '<p style="margin-top:10px"><strong>'+esc(s.sectorName)+"</strong> "+starsHTML(s.rating)+"</p>"+
+                (s.observations?'<p class="small" style="margin-top:3px"><strong>Observações:</strong> '+esc(s.observations)+"</p>":"")+
+                (s.corrective?'<p class="small" style="margin-top:3px"><strong>Ações corretivas:</strong> '+esc(s.corrective)+"</p>":"")+
+                (s.images.length?'<div class="report-photos">'+s.images.map(function(im){return '<img src="'+im.url+'" alt="Foto do setor '+esc(s.sectorName)+'">';}).join("")+"</div>":"");
+            }).join("")+"</div>";
+        }).join("");
+    }
+    html+="</div>";
+  }
+  el.innerHTML=html;bindGo2(el);
+  document.getElementById("repGen").addEventListener("click",function(){
+    r.store=document.getElementById("repStore").value;
+    r.month=document.getElementById("repMonth").value;
+    if(!r.store){toast("Selecione a loja do relatório.");return;}
+    if(!r.month){toast("Selecione o mês do relatório.");return;}
+    r.generated=true;render();
+  });
+  var dl=document.getElementById("repDownload");
+  if(dl)dl.addEventListener("click",function(){
+    var store=storeById(Number(r.store));
+    var visits=state.visits.filter(function(v){return String(v.storeId)===String(r.store)&&v.date.slice(0,7)===r.month;});
+    var body="<p>"+esc(fmtMonth(r.month))+" · "+visits.length+" visita(s) · gerado em "+fmtDate(todayISO())+"</p>"+
+      visits.map(function(v){return "<h2>"+fmtDate(v.date)+" — "+esc(v.responsible)+"</h2>"+
+        v.sectors.map(function(s){return "<p><strong>"+esc(s.sectorName)+"</strong> — "+s.rating+"★"+
+          (s.observations?"<br>Observações: "+esc(s.observations):"")+
+          (s.corrective?"<br>Ações corretivas: "+esc(s.corrective):"")+"</p>";}).join("");}).join("");
+    downloadHTML("relatorio-"+(store?store.name.toLowerCase().replace(/\s+/g,"-"):"loja")+"-"+r.month+".html",
+      "Relatório Mensal — "+(store?store.name:""),body||"<p>Sem visitas no período.</p>");
+  });
+}
+/* ================= SETORES ================= */
+function viewSetores(el){
+  var total=state.sectors.length,ativos=activeSectors().length;
+  var html=head("Gerenciar Setores","Configure os setores disponíveis no sistema",
+    '<button class="btn primary" id="newSector">+ Novo Setor</button>');
+  html+='<div class="stats three">'+
+    '<div class="stat"><div class="label">Total de Setores</div><div class="value">'+total+"</div></div>"+
+    '<div class="stat"><div class="label">Setores Ativos</div><div class="value">'+ativos+"</div></div>"+
+    '<div class="stat"><div class="label">Setores Inativos</div><div class="value">'+(total-ativos)+"</div></div></div>";
+  if(total===0){
+    html+=emptyBox("Nenhum setor cadastrado","Crie os setores que serão avaliados nas lojas — por exemplo açougue, padaria, frios, depósito. Comece pelo primeiro.",
+      '<button class="btn primary" id="newSector2">+ Novo setor</button>');
+  }else{
+    html+='<div class="list">'+state.sectors.map(function(s){
+      var inStores=state.stores.filter(function(st){return st.sectorIds.indexOf(s.id)>=0;}).length;
+      return '<article class="item-card"><div class="item-head"><div><h3 style="font-size:16px">'+esc(s.name)+"</h3>"+
+        (s.description?'<p class="muted small" style="margin-top:3px">'+esc(s.description)+"</p>":"")+
+        '<p class="muted small" style="margin-top:3px">Vinculado a '+inStores+" loja(s)</p></div>"+
+        '<span class="badge'+(s.active?"":" off")+'">'+(s.active?"Ativo":"Inativo")+"</span></div>"+
+        '<div class="item-actions" style="margin-top:12px">'+
+        '<button class="btn small" data-edit-sector="'+s.id+'">Editar</button>'+
+        '<button class="btn small" data-toggle-sector="'+s.id+'">'+(s.active?"Desativar":"Ativar")+"</button>"+
+        '<button class="btn small danger" data-del-sector="'+s.id+'">Excluir</button></div></article>';
+    }).join("")+"</div>";
+  }
+  el.innerHTML=html;
+  function openForm(sector){
+    openModal("<h2>"+(sector?"Editar Setor":"Novo Setor")+"</h2>"+
+      '<div class="field" style="margin-bottom:14px"><label for="secName">Nome do setor <span class="req">*</span></label>'+
+      '<input type="text" id="secName" placeholder="Ex.: Açougue" value="'+esc(sector?sector.name:"")+'"></div>'+
+      '<div class="field"><label for="secDesc">Descrição</label>'+
+      '<input type="text" id="secDesc" placeholder="Ex.: Carnes e produtos cárneos" value="'+esc(sector?sector.description:"")+'"></div>'+
+      '<div class="foot"><button class="btn" data-close>Cancelar</button><button class="btn primary" id="secSave">'+(sector?"Salvar alterações":"Criar setor")+"</button></div>");
+    document.getElementById("secName").focus();
+    document.getElementById("secSave").addEventListener("click",function(){
+      var name=document.getElementById("secName").value.trim();
+      var desc=document.getElementById("secDesc").value.trim();
+      if(!name){toast("Informe o nome do setor.");return;}
+      var dup=state.sectors.some(function(s){return s.name.toLowerCase()===name.toLowerCase()&&(!sector||s.id!==sector.id);});
+      if(dup){toast("Já existe um setor com esse nome.");return;}
+      if(sector){sector.name=name;sector.description=desc;toast("Setor atualizado.");}
+      else{state.sectors.push({id:uid(),name:name,description:desc,active:true});toast("Setor criado nesta sessão.");}
+      closeModal();render();
+    });
+  }
+  document.getElementById("newSector").addEventListener("click",function(){openForm(null);});
+  var n2=document.getElementById("newSector2");if(n2)n2.addEventListener("click",function(){openForm(null);});
+  Array.prototype.forEach.call(el.querySelectorAll("[data-edit-sector]"),function(b){
+    b.addEventListener("click",function(){openForm(sectorById(Number(b.getAttribute("data-edit-sector"))));});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-toggle-sector]"),function(b){
+    b.addEventListener("click",function(){var s=sectorById(Number(b.getAttribute("data-toggle-sector")));
+      s.active=!s.active;toast(s.active?"Setor ativado.":"Setor desativado.");render();});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-del-sector]"),function(b){
+    b.addEventListener("click",function(){var s=sectorById(Number(b.getAttribute("data-del-sector")));
+      confirmModal("Excluir setor?","O setor "+s.name+" sai do sistema e das lojas vinculadas. Visitas já registradas nesta sessão mantêm o nome dele.",function(){
+        state.sectors=state.sectors.filter(function(x){return x.id!==s.id;});
+        state.stores.forEach(function(st){st.sectorIds=st.sectorIds.filter(function(id){return id!==s.id;});});
+        toast("Setor excluído.");render();
+      });});
+  });
+}
+
+/* ================= LOJAS ================= */
+function viewLojas(el){
+  var html=head("Gerenciar Lojas","Configure as lojas e seus setores",
+    '<button class="btn primary" id="newStore">+ Nova Loja</button>');
+  html+='<div class="stats three">'+
+    '<div class="stat"><div class="label">Total de Lojas</div><div class="value">'+state.stores.length+"</div></div>"+
+    '<div class="stat"><div class="label">Lojas Ativas</div><div class="value">'+activeStores().length+"</div></div>"+
+    '<div class="stat"><div class="label">Setores Disponíveis</div><div class="value">'+activeSectors().length+'</div><div class="hint">setores ativos para vincular</div></div></div>';
+  if(state.stores.length===0){
+    html+=emptyBox("Nenhuma loja cadastrada",
+      state.sectors.length===0?"Cadastre primeiro os setores, depois crie a loja marcando os setores que ela tem.":"Crie a primeira loja e marque os setores que ela tem — são eles que entram na avaliação da visita.",
+      (state.sectors.length===0?'<button class="btn" data-go2="setores">Gerenciar setores</button>':"")+
+      '<button class="btn primary" id="newStore2">+ Nova loja</button>');
+  }else{
+    html+='<div class="list">'+state.stores.map(function(st){
+      var names=st.sectorIds.map(function(id){var s=sectorById(id);return s?s.name:null;}).filter(Boolean);
+      var visits=state.visits.filter(function(v){return v.storeId===st.id;}).length;
+      return '<article class="item-card"><div class="item-head"><div><h3 style="font-size:16px">'+esc(st.name)+"</h3>"+
+        (st.address?'<p class="muted small" style="margin-top:3px">'+esc(st.address)+"</p>":"")+
+        '<p class="muted small" style="margin-top:3px">'+visits+" visita(s) nesta sessão</p></div>"+
+        '<span class="badge'+(st.active?"":" off")+'">'+(st.active?"Ativa":"Inativa")+"</span></div>"+
+        '<p style="margin-top:12px"><strong class="small">Setores ('+names.length+"):</strong> "+
+        (names.length?names.map(function(n){return '<span class="chip">'+esc(n)+"</span>";}).join(""):'<span class="muted small">nenhum setor vinculado</span>')+"</p>"+
+        '<div class="item-actions" style="margin-top:10px">'+
+        '<button class="btn small" data-edit-store="'+st.id+'">Editar</button>'+
+        '<button class="btn small" data-toggle-store="'+st.id+'">'+(st.active?"Desativar":"Ativar")+"</button>"+
+        '<button class="btn small danger" data-del-store="'+st.id+'">Excluir</button></div></article>';
+    }).join("")+"</div>";
+  }
+  el.innerHTML=html;bindGo2(el);
+  function openForm(store){
+    var selected=store?store.sectorIds:[];
+    openModal("<h2>"+(store?"Editar Loja":"Nova Loja")+"</h2>"+
+      '<div class="field" style="margin-bottom:14px"><label for="stName">Nome da loja <span class="req">*</span></label>'+
+      '<input type="text" id="stName" placeholder="Ex.: Loja Centro" value="'+esc(store?store.name:"")+'"></div>'+
+      '<div class="field" style="margin-bottom:14px"><label for="stAddr">Endereço</label>'+
+      '<input type="text" id="stAddr" placeholder="Rua, número, bairro" value="'+esc(store?store.address:"")+'"></div>'+
+      '<div class="field"><label>Setores desta loja</label>'+
+      (state.sectors.length?
+        '<div class="check-grid">'+state.sectors.map(function(s){
+          return '<label class="check-item"><input type="checkbox" data-store-sector="'+s.id+'"'+(selected.indexOf(s.id)>=0?" checked":"")+">"+esc(s.name)+(s.active?"":" (inativo)")+"</label>";
+        }).join("")+"</div>"
+        :'<p class="muted small">Nenhum setor cadastrado ainda. Crie a loja agora e vincule os setores depois, ou cadastre os setores primeiro em Gerenciar Setores.</p>')+
+      "</div>"+
+      '<div class="foot"><button class="btn" data-close>Cancelar</button><button class="btn primary" id="stSave">'+(store?"Salvar alterações":"Criar loja")+"</button></div>");
+    document.getElementById("stName").focus();
+    document.getElementById("stSave").addEventListener("click",function(){
+      var name=document.getElementById("stName").value.trim();
+      var addr=document.getElementById("stAddr").value.trim();
+      if(!name){toast("Informe o nome da loja.");return;}
+      var dup=state.stores.some(function(s){return s.name.toLowerCase()===name.toLowerCase()&&(!store||s.id!==store.id);});
+      if(dup){toast("Já existe uma loja com esse nome.");return;}
+      var ids=[];
+      Array.prototype.forEach.call(document.querySelectorAll("[data-store-sector]"),function(c){
+        if(c.checked)ids.push(Number(c.getAttribute("data-store-sector")));
+      });
+      if(store){store.name=name;store.address=addr;store.sectorIds=ids;toast("Loja atualizada.");}
+      else{state.stores.push({id:uid(),name:name,address:addr,sectorIds:ids,active:true});toast("Loja criada nesta sessão.");}
+      closeModal();render();
+    });
+  }
+  document.getElementById("newStore").addEventListener("click",function(){openForm(null);});
+  var n2=document.getElementById("newStore2");if(n2)n2.addEventListener("click",function(){openForm(null);});
+  Array.prototype.forEach.call(el.querySelectorAll("[data-edit-store]"),function(b){
+    b.addEventListener("click",function(){openForm(storeById(Number(b.getAttribute("data-edit-store"))));});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-toggle-store]"),function(b){
+    b.addEventListener("click",function(){var s=storeById(Number(b.getAttribute("data-toggle-store")));
+      s.active=!s.active;toast(s.active?"Loja ativada.":"Loja desativada.");render();});
+  });
+  Array.prototype.forEach.call(el.querySelectorAll("[data-del-store]"),function(b){
+    b.addEventListener("click",function(){var s=storeById(Number(b.getAttribute("data-del-store")));
+      confirmModal("Excluir loja?","A loja "+s.name+" sai do sistema. Visitas já registradas nesta sessão continuam no histórico com o nome dela.",function(){
+        state.stores=state.stores.filter(function(x){return x.id!==s.id;});toast("Loja excluída.");render();
+      });});
+  });
+}
+
+/* ================= MODAL / RENDER ================= */
+function openModal(html){
+  document.getElementById("modalRoot").innerHTML=
+    '<div class="overlay" id="overlay"><div class="modal" role="dialog" aria-modal="true">'+html+"</div></div>";
+  document.getElementById("overlay").addEventListener("click",function(e){if(e.target.id==="overlay")closeModal();});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-close]"),function(b){
+    b.addEventListener("click",closeModal);
+  });
+}
+function closeModal(){document.getElementById("modalRoot").innerHTML="";}
+function confirmModal(title,text,onYes){
+  openModal("<h2>"+esc(title)+'</h2><p class="muted">'+esc(text)+"</p>"+
+    '<div class="foot"><button class="btn" data-close>Cancelar</button><button class="btn danger" id="confirmYes">Excluir</button></div>');
+  document.getElementById("confirmYes").addEventListener("click",function(){closeModal();onYes();});
+}
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeModal();document.body.classList.remove("menu-open");}});
+function render(){
+  renderNav();
+  var el=document.getElementById("view");
+  if(ui.view==="dashboard")viewDashboard(el);
+  else if(ui.view==="ranking")viewRanking(el);
+  else if(ui.view==="nova")viewNova(el);
+  else if(ui.view==="historico")viewHistorico(el);
+  else if(ui.view==="relatorios")viewRelatorios(el);
+  else if(ui.view==="setores")viewSetores(el);
+  else if(ui.view==="lojas")viewLojas(el);
+}
+render();
+</script>
+</body>
+</html>
