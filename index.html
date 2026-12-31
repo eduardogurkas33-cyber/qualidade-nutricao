@@ -196,8 +196,20 @@ tr:last-child td{border-bottom:0}
   .head-actions .btn{flex:1;justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* documento imprimível / PDF */
+.print-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.print-doc{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px}
+.print-doc h1{font-size:23px;margin-bottom:4px}
+.print-doc h2{font-size:17px;margin:22px 0 8px}
+.print-doc h3{font-size:15px;margin:16px 0 6px}
+.print-doc table{margin-bottom:8px}
+.print-sector{border-top:1px solid var(--line);padding:12px 0;break-inside:avoid}
+.print-photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.print-photos img{width:220px;max-width:100%;height:165px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 @media print{
-  .sidebar,.topbar,.head-actions,.tabs,.filters,.no-print,.toast{display:none!important}
+  .sidebar,.topbar,.head-actions,.tabs,.filters,.no-print,.toast,.print-toolbar{display:none!important}
+  .print-doc{border:0;box-shadow:none;border-radius:0;padding:0}
+  .print-sector,.print-doc tr{break-inside:avoid}
   body{background:#fff;color:#000;padding:0}
   .main{padding:0;max-width:none}
   .card,.stat,.item-card{box-shadow:none;break-inside:avoid}
@@ -219,7 +231,7 @@ tr:last-child td{border-bottom:0}
     <nav id="navMain"></nav>
     <div class="nav-label">Administração</div>
     <nav id="navAdmin"></nav>
-    <div class="sidebar-foot"><strong>Sessão sem salvamento:</strong> nada fica gravado. Ao fechar ou recarregar a página, lojas, setores e visitas voltam a zero.</div>
+    <div class="sidebar-foot"><strong>Dados salvos no banco:</strong> lojas, setores e visitas ficam gravados e aparecem em qualquer aparelho.</div>
   </aside>
   <main class="main" id="view"></main>
 </div>
@@ -227,10 +239,15 @@ tr:last-child td{border-bottom:0}
 <div id="toastRoot"></div>
 <script>
 "use strict";
-/* Estado somente em memória: sem banco e sem salvamento. Recarregar zera tudo. */
-var state = { stores: [], sectors: [], visits: [], seq: 1 };
+/* Banco de dados no Supabase (chave pública/publishable, segura no navegador com RLS). */
+var SUPABASE_URL = "https://dshwwfltixtjmjwsaokp.supabase.co";
+var SUPABASE_KEY = "sb_publishable_VZNjDb6v70xB_gveAXdxcA_zE1r8wFq";
+var state = { stores: [], sectors: [], visits: [] };
 var ui = {
   view: "dashboard",
+  loading: true,
+  loadError: "",
+  print: null,
   dash: { store: "", period: "", tab: "loja" },
   ranking: { period: "", store: "", tab: "lojas" },
   history: { q: "", store: "", sector: "", from: "", to: "" },
@@ -250,7 +267,6 @@ var NAV_ADMIN = [
 ];
 function icon(path){return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-function uid(){return state.seq++;}
 function todayISO(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function monthISO(){return todayISO().slice(0,7);}
 function fmtDate(iso){if(!iso)return "—";var p=iso.split("-");return p[2]+"/"+p[1]+"/"+p[0];}
@@ -265,8 +281,119 @@ function sectorById(id){return state.sectors.filter(function(s){return s.id===id
 function activeStores(){return state.stores.filter(function(s){return s.active;});}
 function activeSectors(){return state.sectors.filter(function(s){return s.active;});}
 function periods(){var seen={},out=[];state.visits.forEach(function(v){var k=v.date.slice(0,7);if(!seen[k]){seen[k]=1;out.push(k);}});return out.sort().reverse();}
-function toast(msg){var r=document.getElementById("toastRoot");r.innerHTML='<div class="toast">'+esc(msg)+"</div>";setTimeout(function(){r.innerHTML="";},3400);}
-function go(view){ui.view=view;document.body.classList.remove("menu-open");render();window.scrollTo(0,0);}
+function toast(msg,ms){var r=document.getElementById("toastRoot");r.innerHTML='<div class="toast">'+esc(msg)+"</div>";setTimeout(function(){r.innerHTML="";},ms||3400);}
+function toastError(prefix,err){toast(prefix+": "+(err&&err.message?err.message:err),6000);}
+function go(view){ui.view=view;ui.print=null;document.body.classList.remove("menu-open");render();window.scrollTo(0,0);}
+
+
+/* ================= BANCO (Supabase REST) ================= */
+function api(path,opts){
+  opts=opts||{};
+  var headers={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY};
+  if(opts.body!==undefined)headers["Content-Type"]="application/json";
+  if(opts.method&&opts.method!=="GET")headers.Prefer="return=representation";
+  return fetch(SUPABASE_URL+"/rest/v1/"+path,{
+    method:opts.method||"GET",headers:headers,
+    body:opts.body!==undefined?JSON.stringify(opts.body):undefined
+  }).then(function(res){
+    return res.text().then(function(t){
+      var data=null;try{data=t?JSON.parse(t):null;}catch(e){}
+      if(!res.ok){
+        var msg=(data&&(data.message||data.hint||data.details))||("Erro "+res.status+" ao falar com o banco.");
+        throw new Error(msg);
+      }
+      return data;
+    });
+  }).catch(function(err){
+    if(err instanceof TypeError)throw new Error("Sem conexão com o banco. Confira a internet e tente de novo.");
+    throw err;
+  });
+}
+function mapSector(r){return {id:r.id,name:r.name,description:r.description||"",active:r.active!==false};}
+function mapStore(r){return {id:r.id,name:r.name,address:r.address||"",active:r.active!==false,
+  sectorIds:Array.isArray(r.sector_ids)?r.sector_ids:[]};}
+function mapVisit(r){return {id:r.id,storeId:r.store_id||"",storeName:r.store_name||"",date:r.visit_date,
+  responsible:r.responsible||"",
+  sectors:(Array.isArray(r.sectors)?r.sectors:[]).map(function(x){
+    return {sectorId:x.sector_id||"",sectorName:x.sector_name||"",rating:Number(x.classification)||0,
+      observations:x.observations||"",corrective:x.corrective_actions||"",
+      images:(Array.isArray(x.images)?x.images:[]).map(function(u){return {url:u};})};
+  })};}
+function loadAll(){
+  ui.loading=true;ui.loadError="";render();
+  return Promise.all([
+    api("sectors?select=*&order=created_at.asc"),
+    api("stores?select=*&order=created_at.asc"),
+    api("visits?select=*&order=visit_date.desc,created_at.desc")
+  ]).then(function(res){
+    state.sectors=res[0].map(mapSector);
+    state.stores=res[1].map(mapStore);
+    state.visits=res[2].map(mapVisit);
+    ui.loading=false;render();
+  }).catch(function(err){
+    ui.loading=false;
+    ui.loadError=(err&&err.message)?err.message:String(err);
+    render();
+  });
+}
+function setBusy(btn,label){
+  if(!btn)return function(){};
+  var old=btn.textContent;btn.disabled=true;btn.textContent=label||"Salvando...";
+  return function(){btn.disabled=false;btn.textContent=old;};
+}
+function compressImage(file){
+  /* Redimensiona para no máximo 1280px no maior lado e converte para JPEG
+     (qualidade 0.8), para economizar o armazenamento do plano gratuito.
+     Se algo falhar, devolve o arquivo original. */
+  return new Promise(function(resolve){
+    function fallback(){resolve(file);}
+    var url;
+    try{url=URL.createObjectURL(file);}catch(e){fallback();return;}
+    var img=new Image();
+    img.onload=function(){
+      try{
+        var w=img.naturalWidth,h=img.naturalHeight;
+        if(!w||!h){URL.revokeObjectURL(url);fallback();return;}
+        var scale=Math.min(1,1280/Math.max(w,h));
+        var canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(w*scale));
+        canvas.height=Math.max(1,Math.round(h*scale));
+        var ctx=canvas.getContext("2d");
+        ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        URL.revokeObjectURL(url);
+        if(canvas.toBlob){
+          canvas.toBlob(function(blob){resolve(blob||file);},"image/jpeg",0.8);
+        }else fallback();
+      }catch(e){try{URL.revokeObjectURL(url);}catch(_){}fallback();}
+    };
+    img.onerror=function(){try{URL.revokeObjectURL(url);}catch(_){}fallback();};
+    img.src=url;
+  });
+}
+function uploadImage(file){
+  return compressImage(file).then(function(blob){
+  var isJpeg=blob!==file;
+  var ext=isJpeg?"jpg":((String(file.name||"").split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg");
+  var name=Date.now()+"-"+Math.random().toString(36).slice(2,12)+"."+ext;
+  return fetch(SUPABASE_URL+"/storage/v1/object/visit-images/"+name,{
+    method:"POST",
+    headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,
+      "Content-Type":isJpeg?"image/jpeg":(file.type||"application/octet-stream"),"x-upsert":"true"},
+    body:blob
+  }).then(function(res){
+    if(!res.ok)return res.text().then(function(t){
+      var msg="Falha ao enviar foto ("+res.status+").";
+      try{var d=JSON.parse(t);if(d.message)msg="Falha ao enviar foto: "+d.message;}catch(e){}
+      throw new Error(msg);
+    });
+    return SUPABASE_URL+"/storage/v1/object/public/visit-images/"+name;
+  }).catch(function(err){
+    if(err instanceof TypeError)throw new Error("Sem conexão para enviar a foto. Confira a internet e tente de novo.");
+    throw err;
+  });
+  });
+}
 
 function renderNav(){
   function btns(list){return list.map(function(n){
@@ -306,15 +433,55 @@ function filterVisits(storeId,period){
   });
 }
 function evalsOf(visits){var out=[];visits.forEach(function(v){v.sectors.forEach(function(s){out.push({visit:v,sector:s});});});return out;}
-function downloadHTML(filename,title,body){
-  var html="<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>"+esc(title)+"</title>"+
+function printDoc(title,subtitle,body){
+  return '<div class="print-doc"><h1>'+esc(title)+'</h1><p class="muted">'+esc(subtitle)+"</p>"+body+
+    '<p class="muted small" style="margin-top:26px">Qualidade/Nutrição · gerado em '+fmtDate(todayISO())+"</p></div>";
+}
+function visitPrintBody(v){
+  var mean=avg(v.sectors.map(function(x){return points(x.rating);}));
+  return '<p style="margin-top:6px"><strong>Loja:</strong> '+esc(v.storeName)+
+    ' &nbsp;·&nbsp; <strong>Data:</strong> '+fmtDate(v.date)+
+    ' &nbsp;·&nbsp; <strong>Responsável:</strong> '+esc(v.responsible)+
+    ' &nbsp;·&nbsp; <strong>Média:</strong> '+mean.toFixed(2).replace(".",",")+" pts ("+pointLabel(mean)+")</p>"+
+    v.sectors.map(function(x){
+      return '<div class="print-sector"><div class="item-head"><h3>'+esc(x.sectorName)+"</h3>"+starsHTML(x.rating)+"</div>"+
+        (x.observations?'<p style="margin-top:6px"><strong>Observações:</strong> '+esc(x.observations)+"</p>":"")+
+        (x.corrective?'<p style="margin-top:4px"><strong>Ações corretivas:</strong> '+esc(x.corrective)+"</p>":"")+
+        (x.images.length?'<div class="print-photos">'+x.images.map(function(im){
+          return '<img src="'+esc(im.url)+'" alt="Foto do setor '+esc(x.sectorName)+'">';}).join("")+"</div>":"")+
+        "</div>";
+    }).join("");
+}
+function openPrint(title,html,filename){
+  ui.print={title:title,html:html,filename:filename};
+  closeModal();render();window.scrollTo(0,0);
+}
+function downloadPrint(){
+  if(!ui.print)return;
+  var html="<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>"+esc(ui.print.title)+"</title>"+
     "<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#0f172a;line-height:1.5}"+
-    "table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e5e7eb;padding:8px;text-align:left}img{max-width:180px;border-radius:8px;margin:4px}</style></head><body>"+
-    "<h1>"+esc(title)+"</h1>"+body+"</body></html>";
+    "table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e5e7eb;padding:8px;text-align:left}"+
+    ".print-photos{display:flex;flex-wrap:wrap;gap:10px}.print-photos img{width:220px;height:165px;object-fit:cover;border-radius:10px}"+
+    ".print-sector{border-top:1px solid #e5e7eb;padding:12px 0;break-inside:avoid}.muted{color:#64748b}.stars{color:#eab308}"+
+    "@media print{body{margin:0}}</style></head><body>"+ui.print.html+
+    "<script>window.onload=function(){setTimeout(function(){window.print();},400);};</"+"script></body></html>";
   var a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));
-  a.download=filename;document.body.appendChild(a);a.click();a.remove();
-  toast("Relatório baixado. Abra o arquivo e imprima/salve em PDF pelo navegador.");
+  a.download=ui.print.filename;document.body.appendChild(a);a.click();a.remove();
+  toast("Arquivo baixado. Abra ele e salve como PDF pela impressão do navegador.");
+}
+function viewPrint(el){
+  el.innerHTML='<div class="print-toolbar no-print">'+
+    '<button class="btn" id="printBack">← Voltar</button>'+
+    '<button class="btn primary" id="printNow">Imprimir / Salvar em PDF</button>'+
+    '<button class="btn export" id="printDownload">Baixar arquivo para PDF</button>'+
+    '<span class="muted small">Na tela de impressão, escolha “Salvar como PDF”.</span></div>'+
+    ui.print.html;
+  document.getElementById("printBack").addEventListener("click",function(){ui.print=null;render();});
+  document.getElementById("printNow").addEventListener("click",function(){
+    try{window.print();}catch(e){downloadPrint();}
+  });
+  document.getElementById("printDownload").addEventListener("click",downloadPrint);
 }
 
 /* ================= DASHBOARD ================= */
@@ -366,12 +533,15 @@ function viewDashboard(el){
   var periodLabel=d.period?fmtMonth(d.period):fmtMonth(monthISO());
   var html=head("Dashboard","Visão completa das avaliações das lojas",
     '<button class="btn export" id="dashExport">Exportar PDF</button><button class="btn primary" data-go2="nova">+ Nova Visita</button>');
-  if(state.visits.length===0){
-    html+='<div class="notice"><span>⚠</span><div><strong>Começando do zero.</strong> Nenhuma loja, setor ou visita cadastrada — e nada fica salvo: ao recarregar a página, tudo zera. Gere tudo novo nesta sessão, nesta ordem:</div></div>';
+  if(state.visits.length===0&&state.stores.length===0&&state.sectors.length===0){
+    html+='<div class="notice"><span>⚠</span><div><strong>Banco vazio por enquanto.</strong> Nenhuma loja, setor ou visita cadastrada. Cadastre nesta ordem — tudo fica salvo no banco:</div></div>';
     html+=onboarding();
+  }else if(state.visits.length===0){
+    html+='<div class="notice"><span>⚠</span><div><strong>Ainda não há visitas salvas.</strong> '+
+      state.sectors.length+" setor(es) e "+state.stores.length+" loja(s) já cadastrados. Registre a primeira visita para ver os indicadores.</div></div>";
   }
   html+='<div class="stats">'+
-    '<div class="stat g-blue"><div class="label">Total de Visitas</div><div class="value">'+visits.length+'</div><div class="hint">'+(d.store||d.period?"com os filtros aplicados":"nesta sessão")+"</div></div>"+
+    '<div class="stat g-blue"><div class="label">Total de Visitas</div><div class="value">'+visits.length+'</div><div class="hint">'+(d.store||d.period?"com os filtros aplicados":"salvas no banco")+"</div></div>"+
     '<div class="stat g-green"><div class="label">Lojas Avaliadas</div><div class="value">'+Object.keys(lojasAval).length+'</div><div class="hint">de '+state.stores.length+" loja(s) cadastrada(s)</div></div>"+
     '<div class="stat g-purple"><div class="label">Setores Avaliados</div><div class="value">'+Object.keys(setoresAval).length+'</div><div class="hint">'+evals.length+" avaliaç"+(evals.length===1?"ão":"ões")+" de setor</div></div>"+
     '<div class="stat g-orange"><div class="label">Período Atual</div><div class="value" style="font-size:21px;padding-top:7px">'+esc(periodLabel)+"</div><div class=\"hint\">"+(d.period?"período filtrado":"mês corrente")+"</div></div>"+
@@ -414,11 +584,19 @@ function viewDashboard(el){
   });
   document.getElementById("dashExport").addEventListener("click",function(){
     if(state.visits.length===0){toast("Nada para exportar ainda: registre uma visita primeiro.");return;}
-    var groups=groupCounts(evals,function(e){return e.visit.storeName;});
-    var body="<p>Gerado em "+fmtDate(todayISO())+" · "+visits.length+" visita(s) · "+evals.length+" avaliações de setor</p>"+
-      "<table><tr><th>Loja</th><th>Avaliações</th><th>5★</th><th>4★</th><th>3★</th><th>2★</th><th>1★</th><th>Média (pts)</th></tr>"+
-      groups.map(function(g){return "<tr><td>"+esc(g.name)+"</td><td>"+g.total+"</td><td>"+g.counts[5]+"</td><td>"+g.counts[4]+"</td><td>"+g.counts[3]+"</td><td>"+g.counts[2]+"</td><td>"+g.counts[1]+"</td><td>"+avg(g.pts).toFixed(2).replace(".",",")+"</td></tr>";}).join("")+"</table>";
-    downloadHTML("dashboard-qualidade-nutricao.html","Dashboard — Qualidade/Nutrição",body);
+    function distTable(title,groups){
+      return "<h2>"+esc(title)+"</h2><table><thead><tr><th>Nome</th><th>Avaliações</th><th>5★</th><th>4★</th><th>3★</th><th>2★</th><th>1★</th><th>Média (pts)</th><th>Classificação</th></tr></thead><tbody>"+
+        groups.map(function(g){var m=avg(g.pts);return "<tr><td><strong>"+esc(g.name)+"</strong></td><td>"+g.total+"</td><td>"+g.counts[5]+"</td><td>"+g.counts[4]+"</td><td>"+g.counts[3]+"</td><td>"+g.counts[2]+"</td><td>"+g.counts[1]+"</td><td>"+m.toFixed(2).replace(".",",")+"</td><td>"+pointLabel(m)+"</td></tr>";}).join("")+
+        "</tbody></table>";
+    }
+    var body="<p style=\"margin-top:10px\"><strong>"+visits.length+"</strong> visita(s) · <strong>"+
+      Object.keys(lojasAval).length+"</strong> loja(s) avaliada(s) · <strong>"+evals.length+"</strong> avaliações de setor</p>"+
+      distTable("Distribuição por loja",groupCounts(evals,function(e){return e.visit.storeName;}))+
+      distTable("Distribuição por setor",groupCounts(evals,function(e){return e.sector.sectorName;}));
+    openPrint("Dashboard — Qualidade/Nutrição",
+      printDoc("Dashboard — Qualidade/Nutrição",
+        (d.period?fmtMonth(d.period):"Todos os períodos")+(d.store&&storeById(d.store)?" · "+storeById(d.store).name:""),body),
+      "dashboard-qualidade-nutricao.html");
   });
 }
 function bindGo2(root){
@@ -470,7 +648,7 @@ function viewRanking(el){
     return '<button class="tab'+(r.tab===t[0]?" active":"")+'" data-rtab="'+t[0]+'">'+t[1]+"</button>";
   }).join("")+"</div>";
   if(state.visits.length===0){
-    html+=emptyBox("Ranking vazio","Ainda não há visitas nesta sessão. Cadastre setores e lojas, registre a primeira visita e o ranking aparece aqui.",
+    html+=emptyBox("Ranking vazio","Ainda não há visitas salvas. Cadastre setores e lojas, registre a primeira visita e o ranking aparece aqui.",
       '<button class="btn" data-go2="setores">Gerenciar setores</button><button class="btn primary" data-go2="nova">Nova visita</button>');
   }else{
     html+=r.tab==="lojas"?rankList(storeGroups):rankList(sectorGroups);
@@ -484,10 +662,14 @@ function viewRanking(el){
   });
   document.getElementById("rankExport").addEventListener("click",function(){
     if(state.visits.length===0){toast("Nada para exportar ainda: registre uma visita primeiro.");return;}
-    function tbl(groups){return "<table><tr><th>Posição</th><th>Nome</th><th>Avaliações</th><th>Média (pts)</th><th>Classificação</th></tr>"+
-      groups.map(function(g,i){return "<tr><td>"+(i+1)+"º</td><td>"+esc(g.name)+"</td><td>"+g.total+"</td><td>"+g.mean.toFixed(2).replace(".",",")+"</td><td>"+pointLabel(g.mean)+"</td></tr>";}).join("")+"</table>";}
-    downloadHTML("ranking-qualidade-nutricao.html","Ranking de Desempenho — Qualidade/Nutrição",
-      "<p>Gerado em "+fmtDate(todayISO())+(r.period?" · "+fmtMonth(r.period):" · todos os períodos")+"</p><h2>Lojas</h2>"+tbl(storeGroups)+"<h2>Setores</h2>"+tbl(sectorGroups));
+    function tbl(groups){return "<table><thead><tr><th>Posição</th><th>Nome</th><th>Avaliações</th><th>Média (pts)</th><th>Classificação</th></tr></thead><tbody>"+
+      groups.map(function(g,i){return "<tr><td>"+(i+1)+"º</td><td><strong>"+esc(g.name)+"</strong></td><td>"+g.total+"</td><td>"+g.mean.toFixed(2).replace(".",",")+"</td><td>"+pointLabel(g.mean)+"</td></tr>";}).join("")+"</tbody></table>";}
+    var body="<p style=\"margin-top:10px\" class=\"muted\">Pontuação: 5★ = 4 pts (Excelente), 4★ = 3 (Bom), 3★ = 2 (Ruim), 2★/1★ = 1 (Inadequado).</p>"+
+      "<h2>Ranking de lojas</h2>"+tbl(storeGroups)+
+      "<h2>Ranking por setor"+(r.store&&storeById(r.store)?" — "+esc(storeById(r.store).name):"")+"</h2>"+tbl(sectorGroups);
+    openPrint("Ranking de Desempenho — Qualidade/Nutrição",
+      printDoc("Ranking de Desempenho — Qualidade/Nutrição",r.period?fmtMonth(r.period):"Todos os períodos",body),
+      "ranking-qualidade-nutricao.html");
   });
 }
 /* ================= NOVA VISITA ================= */
@@ -501,7 +683,7 @@ function startVisit(editVisit){
   }
   go("nova");
 }
-function draftStore(){return ui.draft&&ui.draft.storeId?storeById(Number(ui.draft.storeId)):null;}
+function draftStore(){return ui.draft&&ui.draft.storeId?storeById(ui.draft.storeId):null;}
 function viewNova(el){
   if(!ui.draft)ui.draft={editingId:null,step:1,storeId:"",date:todayISO(),responsible:"",items:[],error:"",showAdd:false};
   var d=ui.draft;
@@ -511,7 +693,7 @@ function viewNova(el){
   if(d.error)html+='<div class="error-box" role="alert">'+esc(d.error)+"</div>";
   if(activeStores().length===0 && !d.editingId){
     html+=emptyBox("Nenhuma loja ativa para visitar",
-      state.stores.length===0?"Antes da primeira visita, cadastre os setores e depois a loja com os setores dela. Tudo fica só nesta sessão.":"Suas lojas estão inativas. Ative uma loja ou cadastre uma nova para registrar a visita.",
+      state.stores.length===0?"Antes da primeira visita, cadastre os setores e depois a loja com os setores dela.":"Suas lojas estão inativas. Ative uma loja ou cadastre uma nova para registrar a visita.",
       '<button class="btn" data-go2="setores">Gerenciar setores</button><button class="btn primary" data-go2="lojas">Gerenciar lojas</button>');
     el.innerHTML=html;bindGo2(el);return;
   }
@@ -576,9 +758,9 @@ function viewNova(el){
       "</div>"+
       '<div class="field" style="margin-top:12px"><label for="img'+idx+'">Imagens (opcional)</label>'+
       '<input type="file" id="img'+idx+'" data-img="'+idx+'" accept="image/*" multiple>'+
-      '<span class="muted small">As fotos ficam só como prévia nesta sessão; nada é enviado nem salvo.</span>'+
+      '<span class="muted small">As fotos são enviadas e salvas junto com a visita.</span>'+
       (item.images.length?'<div class="thumbs">'+item.images.map(function(im,j){
-        return '<div class="thumb"><img src="'+im.url+'" alt="Foto do setor '+esc(item.sectorName)+'"><button type="button" data-del-img="'+idx+":"+j+'" aria-label="Remover foto">×</button></div>';
+        return '<div class="thumb"><img src="'+esc(im.url)+'" alt="Foto do setor '+esc(item.sectorName)+'"><button type="button" data-del-img="'+idx+":"+j+'" aria-label="Remover foto">×</button></div>';
       }).join("")+"</div>":"")+
       "</div>"+
       '<div style="margin-top:12px"><button class="btn small danger" data-del-sector="'+idx+'">Remover setor desta visita</button></div>'+
@@ -587,7 +769,7 @@ function viewNova(el){
   html+='<div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:6px">'+
     '<button class="btn" id="vBack">← Voltar</button>'+
     '<button class="btn primary" id="vSave">'+(d.editingId?"Salvar alterações":"Salvar visita")+"</button></div>"+
-    '<p class="muted small" style="margin-top:10px">Salvar aqui guarda só nesta sessão: ao recarregar a página, a visita some junto com todo o resto.</p>';
+    '<p class="muted small" style="margin-top:10px">Ao salvar, a visita e as fotos ficam gravadas no banco e aparecem em qualquer aparelho.</p>';
   el.innerHTML=html;bindGo2(el);
   function syncText(){
     Array.prototype.forEach.call(el.querySelectorAll("[data-obs]"),function(t){d.items[Number(t.getAttribute("data-obs"))].observations=t.value;});
@@ -597,7 +779,7 @@ function viewNova(el){
   var add2=document.getElementById("vAdd2");
   if(add2)add2.addEventListener("click",function(){d.showAdd=true;render();});
   Array.prototype.forEach.call(el.querySelectorAll("[data-add-sector]"),function(b){
-    b.addEventListener("click",function(){syncText();var s=sectorById(Number(b.getAttribute("data-add-sector")));
+    b.addEventListener("click",function(){syncText();var s=sectorById(b.getAttribute("data-add-sector"));
       if(s)d.items.push({sectorId:s.id,sectorName:s.name,rating:0,observations:"",corrective:"",images:[]});
       d.showAdd=false;render();});
   });
@@ -612,7 +794,7 @@ function viewNova(el){
     inp.addEventListener("change",function(){
       syncText();var idx=Number(inp.getAttribute("data-img"));
       Array.prototype.forEach.call(inp.files,function(f){
-        if(f.type.indexOf("image/")===0)d.items[idx].images.push({url:URL.createObjectURL(f),name:f.name});
+        if(f.type.indexOf("image/")===0)d.items[idx].images.push({url:URL.createObjectURL(f),name:f.name,file:f});
       });
       render();
     });
@@ -627,17 +809,44 @@ function viewNova(el){
     if(d.items.length===0){d.error="Adicione pelo menos um setor à avaliação.";render();window.scrollTo(0,0);return;}
     var missing=d.items.filter(function(i){return !i.rating;});
     if(missing.length){d.error="Dê nota a todos os setores. Falta: "+missing.map(function(i){return i.sectorName;}).join(", ")+".";render();window.scrollTo(0,0);return;}
-    var visit={id:d.editingId||uid(),storeId:Number(d.storeId),storeName:store?store.name:"",date:d.date,responsible:d.responsible,
-      sectors:d.items.map(function(i){return {sectorId:i.sectorId,sectorName:i.sectorName,rating:i.rating,observations:i.observations.trim(),corrective:i.corrective.trim(),images:i.images};})};
-    if(d.editingId){
-      var pos=state.visits.findIndex(function(v){return v.id===d.editingId;});
-      if(pos>=0)state.visits[pos]=visit;
-      toast("Visita atualizada nesta sessão.");
-    }else{
-      state.visits.unshift(visit);
-      toast("Visita registrada nesta sessão.");
-    }
-    ui.draft=null;go("historico");
+    var btn=document.getElementById("vSave");
+    var done=setBusy(btn,"Salvando...");
+    /* 1) envia as fotos novas; 2) grava a visita no banco */
+    var chain=Promise.resolve();
+    d.items.forEach(function(item){
+      item.images.forEach(function(im,j){
+        if(im.file){
+          chain=chain.then(function(){return uploadImage(im.file);}).then(function(url){
+            item.images[j]={url:url};
+          });
+        }
+      });
+    });
+    chain.then(function(){
+      var payload={store_id:d.storeId||null,store_name:store?store.name:"",visit_date:d.date,
+        responsible:d.responsible,
+        sectors:d.items.map(function(i){return {sector_id:i.sectorId||null,sector_name:i.sectorName,
+          classification:String(i.rating),observations:i.observations.trim(),
+          corrective_actions:i.corrective.trim(),
+          images:i.images.map(function(im){return im.url;})};})};
+      if(d.editingId)return api("visits?id=eq."+encodeURIComponent(d.editingId),{method:"PATCH",body:payload});
+      return api("visits",{method:"POST",body:payload});
+    }).then(function(rows){
+      var saved=mapVisit(rows[0]);
+      if(d.editingId){
+        var pos=state.visits.findIndex(function(v){return v.id===d.editingId;});
+        if(pos>=0)state.visits[pos]=saved;else state.visits.unshift(saved);
+        toast("Visita atualizada e salva no banco.");
+      }else{
+        state.visits.unshift(saved);
+        toast("Visita registrada e salva no banco.");
+      }
+      ui.draft=null;go("historico");
+    }).catch(function(err){
+      done();
+      d.error="Não foi possível salvar a visita. "+(err&&err.message?err.message:err);
+      render();window.scrollTo(0,0);
+    });
   });
 }
 /* ================= HISTÓRICO ================= */
@@ -666,9 +875,9 @@ function viewHistorico(el){
     '<div class="field"><label for="hTo">Data final</label><input type="date" id="hTo" value="'+esc(h.to)+'"></div>'+
     '<button class="btn clear" id="hClear">Limpar</button></div>';
   html+='<p class="muted" style="margin-bottom:14px"><strong style="color:var(--ink)">'+list.length+"</strong> visita(s) encontrada(s)"+
-    (state.visits.length!==list.length?" de "+state.visits.length+" nesta sessão":"")+"</p>";
+    (state.visits.length!==list.length?" de "+state.visits.length+" no banco":"")+"</p>";
   if(state.visits.length===0){
-    html+=emptyBox("Nenhuma visita registrada","O histórico começa vazio, como todo o app. Registre a primeira visita para ela aparecer aqui — só nesta sessão.",
+    html+=emptyBox("Nenhuma visita registrada","Ainda não há visitas salvas no banco. Registre a primeira visita para ela aparecer aqui.",
       '<button class="btn primary" data-go2="nova">Registrar visita</button>');
   }else if(list.length===0){
     html+=emptyBox("Nada com esses filtros","Nenhuma visita bate com a busca. Ajuste ou limpe os filtros.",'<button class="btn clear" id="hClear2">Limpar filtros</button>');
@@ -698,28 +907,30 @@ function viewHistorico(el){
   document.getElementById("hClear").addEventListener("click",clear);
   var c2=document.getElementById("hClear2");if(c2)c2.addEventListener("click",clear);
   Array.prototype.forEach.call(el.querySelectorAll("[data-view-visit]"),function(b){
-    b.addEventListener("click",function(){showVisit(Number(b.getAttribute("data-view-visit")));});
+    b.addEventListener("click",function(){showVisit(b.getAttribute("data-view-visit"));});
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-edit-visit]"),function(b){
-    b.addEventListener("click",function(){var v=state.visits.filter(function(x){return x.id===Number(b.getAttribute("data-edit-visit"));})[0];if(v)startVisit(v);});
+    b.addEventListener("click",function(){var v=state.visits.filter(function(x){return x.id===b.getAttribute("data-edit-visit");})[0];if(v)startVisit(v);});
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-del-visit]"),function(b){
     b.addEventListener("click",function(){
-      var v=state.visits.filter(function(x){return x.id===Number(b.getAttribute("data-del-visit"));})[0];
-      confirmModal("Excluir visita?","A visita à loja "+(v?v.storeName:"")+" de "+(v?fmtDate(v.date):"")+" será removida desta sessão.",function(){
-        state.visits=state.visits.filter(function(x){return x.id!==v.id;});toast("Visita excluída.");render();
+      var v=state.visits.filter(function(x){return x.id===b.getAttribute("data-del-visit");})[0];
+      confirmModal("Excluir visita?","A visita à loja "+(v?v.storeName:"")+" de "+(v?fmtDate(v.date):"")+" será excluída do banco.",function(){
+        return api("visits?id=eq."+encodeURIComponent(v.id),{method:"DELETE"}).then(function(){
+          state.visits=state.visits.filter(function(x){return x.id!==v.id;});
+          toast("Visita excluída do banco.");render();
+        }).catch(function(err){toastError("Não foi possível excluir a visita",err);});
       });
     });
   });
   document.getElementById("histExport").addEventListener("click",function(){
     if(!list.length){toast("Nada para exportar com esses filtros.");return;}
-    var body="<p>Gerado em "+fmtDate(todayISO())+" · "+list.length+" visita(s)</p>"+
-      list.map(function(v){
-        return "<h2>"+esc(v.storeName)+" — "+fmtDate(v.date)+"</h2><p>Responsável: "+esc(v.responsible)+"</p>"+
-          "<table><tr><th>Setor</th><th>Nota</th><th>Observações</th><th>Ações corretivas</th></tr>"+
-          v.sectors.map(function(s){return "<tr><td>"+esc(s.sectorName)+"</td><td>"+s.rating+"★</td><td>"+esc(s.observations||"—")+"</td><td>"+esc(s.corrective||"—")+"</td></tr>";}).join("")+"</table>";
-      }).join("");
-    downloadHTML("historico-consolidado.html","Histórico Consolidado — Qualidade/Nutrição",body);
+    var body=list.map(function(v){
+      return "<h2>"+esc(v.storeName)+" — "+fmtDate(v.date)+"</h2>"+visitPrintBody(v);
+    }).join("");
+    openPrint("Histórico Consolidado — Qualidade/Nutrição",
+      printDoc("Histórico Consolidado — Qualidade/Nutrição",list.length+" visita(s)",body),
+      "historico-consolidado.html");
   });
 }
 function showVisit(id){
@@ -731,11 +942,16 @@ function showVisit(id){
       return '<div class="detail-sector"><div class="item-head"><h3>'+esc(s.sectorName)+"</h3>"+starsHTML(s.rating)+"</div>"+
         (s.observations?'<p style="margin-top:8px"><strong>Observações:</strong> '+esc(s.observations)+"</p>":"")+
         (s.corrective?'<p style="margin-top:6px"><strong>Ações corretivas:</strong> '+esc(s.corrective)+"</p>":"")+
-        (s.images.length?'<div class="report-photos">'+s.images.map(function(im){return '<img src="'+im.url+'" alt="Foto do setor '+esc(s.sectorName)+'">';}).join("")+"</div>":"")+
+        (s.images.length?'<div class="report-photos">'+s.images.map(function(im){return '<img src="'+esc(im.url)+'" alt="Foto do setor '+esc(s.sectorName)+'">';}).join("")+"</div>":"")+
         "</div>";
     }).join("")+
-    '<div class="foot"><button class="btn" data-close>Fechar</button><button class="btn primary" id="mEdit">Editar visita</button></div>');
+    '<div class="foot"><button class="btn" data-close>Fechar</button><button class="btn export" id="mExport">Exportar PDF</button><button class="btn primary" id="mEdit">Editar visita</button></div>');
   document.getElementById("mEdit").addEventListener("click",function(){closeModal();startVisit(v);});
+  document.getElementById("mExport").addEventListener("click",function(){
+    openPrint("Visita — "+v.storeName+" — "+fmtDate(v.date),
+      printDoc("Relatório de Visita — "+v.storeName,fmtDate(v.date)+" · "+v.responsible,visitPrintBody(v)),
+      "visita-"+v.storeName.toLowerCase().replace(/\s+/g,"-")+"-"+v.date+".html");
+  });
 }
 
 /* ================= RELATÓRIOS MENSAIS ================= */
@@ -754,14 +970,14 @@ function viewRelatorios(el){
     '<div class="field" style="flex:1 1 180px"><label for="repMonth">Mês <span class="req">*</span></label><input type="month" id="repMonth" value="'+esc(r.month)+'"></div>'+
     '<button class="btn primary" id="repGen">Gerar Relatório</button></div></div>';
   if(r.generated&&r.store){
-    var store=storeById(Number(r.store));
+    var store=storeById(r.store);
     var visits=state.visits.filter(function(v){return String(v.storeId)===String(r.store)&&v.date.slice(0,7)===r.month;})
       .sort(function(a,b){return a.date<b.date?-1:1;});
     var evals=evalsOf(visits);
     var bySector=rankGroups(evals,function(e){return e.sector.sectorName;});
     html+='<div class="card" id="reportCard"><div class="item-head"><div><h2>Relatório — '+esc(store?store.name:"")+'</h2>'+
       '<p class="muted">'+esc(fmtMonth(r.month))+" · "+visits.length+" visita(s) · "+evals.length+" avaliações de setor</p></div>"+
-      '<div class="head-actions no-print"><button class="btn small export" id="repDownload">Baixar relatório (para PDF)</button></div></div>';
+      '<div class="head-actions no-print"><button class="btn small export" id="repDownload">Exportar PDF</button></div></div>';
     if(!visits.length){
       html+='<p style="margin-top:16px" class="muted">Nenhuma visita registrada nesta loja em '+esc(fmtMonth(r.month))+'. Registre uma visita com data nesse mês para o relatório ter conteúdo.</p>';
     }else{
@@ -777,7 +993,7 @@ function viewRelatorios(el){
               return '<p style="margin-top:10px"><strong>'+esc(s.sectorName)+"</strong> "+starsHTML(s.rating)+"</p>"+
                 (s.observations?'<p class="small" style="margin-top:3px"><strong>Observações:</strong> '+esc(s.observations)+"</p>":"")+
                 (s.corrective?'<p class="small" style="margin-top:3px"><strong>Ações corretivas:</strong> '+esc(s.corrective)+"</p>":"")+
-                (s.images.length?'<div class="report-photos">'+s.images.map(function(im){return '<img src="'+im.url+'" alt="Foto do setor '+esc(s.sectorName)+'">';}).join("")+"</div>":"");
+                (s.images.length?'<div class="report-photos">'+s.images.map(function(im){return '<img src="'+esc(im.url)+'" alt="Foto do setor '+esc(s.sectorName)+'">';}).join("")+"</div>":"");
             }).join("")+"</div>";
         }).join("");
     }
@@ -793,15 +1009,25 @@ function viewRelatorios(el){
   });
   var dl=document.getElementById("repDownload");
   if(dl)dl.addEventListener("click",function(){
-    var store=storeById(Number(r.store));
-    var visits=state.visits.filter(function(v){return String(v.storeId)===String(r.store)&&v.date.slice(0,7)===r.month;});
-    var body="<p>"+esc(fmtMonth(r.month))+" · "+visits.length+" visita(s) · gerado em "+fmtDate(todayISO())+"</p>"+
-      visits.map(function(v){return "<h2>"+fmtDate(v.date)+" — "+esc(v.responsible)+"</h2>"+
-        v.sectors.map(function(s){return "<p><strong>"+esc(s.sectorName)+"</strong> — "+s.rating+"★"+
-          (s.observations?"<br>Observações: "+esc(s.observations):"")+
-          (s.corrective?"<br>Ações corretivas: "+esc(s.corrective):"")+"</p>";}).join("");}).join("");
-    downloadHTML("relatorio-"+(store?store.name.toLowerCase().replace(/\s+/g,"-"):"loja")+"-"+r.month+".html",
-      "Relatório Mensal — "+(store?store.name:""),body||"<p>Sem visitas no período.</p>");
+    var store=storeById(r.store);
+    var visits=state.visits.filter(function(v){return String(v.storeId)===String(r.store)&&v.date.slice(0,7)===r.month;})
+      .sort(function(a,b){return a.date<b.date?-1:1;});
+    var evals=evalsOf(visits);
+    var bySector=rankGroups(evals,function(e){return e.sector.sectorName;});
+    var body="";
+    if(!visits.length){
+      body="<p style=\"margin-top:12px\">Nenhuma visita registrada nesta loja em "+esc(fmtMonth(r.month))+".</p>";
+    }else{
+      var mean=avg(evals.map(function(e){return points(e.sector.rating);}));
+      body="<p style=\"margin-top:10px\">Pontuação média do mês: <strong>"+mean.toFixed(2).replace(".",",")+" pts</strong> ("+pointLabel(mean)+") · "+visits.length+" visita(s) · "+evals.length+" avaliações de setor</p>"+
+        "<h2>Médias por setor</h2><table><thead><tr><th>Setor</th><th>Avaliações</th><th>Média</th><th>Classificação</th></tr></thead><tbody>"+
+        bySector.map(function(g){return "<tr><td><strong>"+esc(g.name)+"</strong></td><td>"+g.total+"</td><td>"+g.mean.toFixed(2).replace(".",",")+" pts</td><td>"+pointLabel(g.mean)+"</td></tr>";}).join("")+
+        "</tbody></table><h2>Visitas do período</h2>"+
+        visits.map(function(v){return "<h3>"+fmtDate(v.date)+"</h3>"+visitPrintBody(v);}).join("");
+    }
+    openPrint("Relatório Mensal — "+(store?store.name:""),
+      printDoc("Relatório Mensal — "+(store?store.name:""),fmtMonth(r.month),body),
+      "relatorio-"+(store?store.name.toLowerCase().replace(/\s+/g,"-"):"loja")+"-"+r.month+".html");
   });
 }
 /* ================= SETORES ================= */
@@ -844,26 +1070,57 @@ function viewSetores(el){
       if(!name){toast("Informe o nome do setor.");return;}
       var dup=state.sectors.some(function(s){return s.name.toLowerCase()===name.toLowerCase()&&(!sector||s.id!==sector.id);});
       if(dup){toast("Já existe um setor com esse nome.");return;}
-      if(sector){sector.name=name;sector.description=desc;toast("Setor atualizado.");}
-      else{state.sectors.push({id:uid(),name:name,description:desc,active:true});toast("Setor criado nesta sessão.");}
-      closeModal();render();
+      var done=setBusy(document.getElementById("secSave"));
+      var req=sector
+        ? api("sectors?id=eq."+encodeURIComponent(sector.id),{method:"PATCH",body:{name:name,description:desc}})
+        : api("sectors",{method:"POST",body:{name:name,description:desc,active:true}});
+      req.then(function(rows){
+        var saved=mapSector(rows[0]);
+        if(sector){
+          var pos=state.sectors.findIndex(function(x){return x.id===sector.id;});
+          if(pos>=0)state.sectors[pos]=saved;
+          toast("Setor atualizado e salvo no banco.");
+        }else{
+          state.sectors.push(saved);
+          toast("Setor criado e salvo no banco.");
+        }
+        closeModal();render();
+      }).catch(function(err){done();toastError("Não foi possível salvar o setor",err);});
     });
   }
   document.getElementById("newSector").addEventListener("click",function(){openForm(null);});
   var n2=document.getElementById("newSector2");if(n2)n2.addEventListener("click",function(){openForm(null);});
   Array.prototype.forEach.call(el.querySelectorAll("[data-edit-sector]"),function(b){
-    b.addEventListener("click",function(){openForm(sectorById(Number(b.getAttribute("data-edit-sector"))));});
+    b.addEventListener("click",function(){openForm(sectorById(b.getAttribute("data-edit-sector")));});
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-toggle-sector]"),function(b){
-    b.addEventListener("click",function(){var s=sectorById(Number(b.getAttribute("data-toggle-sector")));
-      s.active=!s.active;toast(s.active?"Setor ativado.":"Setor desativado.");render();});
+    b.addEventListener("click",function(){var s=sectorById(b.getAttribute("data-toggle-sector"));
+      var done=setBusy(b);
+      api("sectors?id=eq."+encodeURIComponent(s.id),{method:"PATCH",body:{active:!s.active}}).then(function(rows){
+        var saved=mapSector(rows[0]);
+        var pos=state.sectors.findIndex(function(x){return x.id===s.id;});
+        if(pos>=0)state.sectors[pos]=saved;
+        toast(saved.active?"Setor ativado e salvo no banco.":"Setor desativado e salvo no banco.");render();
+      }).catch(function(err){done();toastError("Não foi possível alterar o setor",err);});});
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-del-sector]"),function(b){
-    b.addEventListener("click",function(){var s=sectorById(Number(b.getAttribute("data-del-sector")));
-      confirmModal("Excluir setor?","O setor "+s.name+" sai do sistema e das lojas vinculadas. Visitas já registradas nesta sessão mantêm o nome dele.",function(){
-        state.sectors=state.sectors.filter(function(x){return x.id!==s.id;});
-        state.stores.forEach(function(st){st.sectorIds=st.sectorIds.filter(function(id){return id!==s.id;});});
-        toast("Setor excluído.");render();
+    b.addEventListener("click",function(){var s=sectorById(b.getAttribute("data-del-sector"));
+      confirmModal("Excluir setor?","O setor "+s.name+" sai do banco e das lojas vinculadas. Visitas já registradas mantêm o nome dele.",function(){
+        return api("sectors?id=eq."+encodeURIComponent(s.id),{method:"DELETE"}).then(function(){
+          var affected=state.stores.filter(function(st){return st.sectorIds.indexOf(s.id)>=0;});
+          return Promise.all(affected.map(function(st){
+            var ids=st.sectorIds.filter(function(id){return id!==s.id;});
+            return api("stores?id=eq."+encodeURIComponent(st.id),{method:"PATCH",body:{sector_ids:ids}})
+              .then(function(rows){
+                var saved=mapStore(rows[0]);
+                var pos=state.stores.findIndex(function(x){return x.id===st.id;});
+                if(pos>=0)state.stores[pos]=saved;
+              });
+          }));
+        }).then(function(){
+          state.sectors=state.sectors.filter(function(x){return x.id!==s.id;});
+          toast("Setor excluído do banco.");render();
+        }).catch(function(err){toastError("Não foi possível excluir o setor",err);});
       });});
   });
 }
@@ -887,7 +1144,7 @@ function viewLojas(el){
       var visits=state.visits.filter(function(v){return v.storeId===st.id;}).length;
       return '<article class="item-card"><div class="item-head"><div><h3 style="font-size:16px">'+esc(st.name)+"</h3>"+
         (st.address?'<p class="muted small" style="margin-top:3px">'+esc(st.address)+"</p>":"")+
-        '<p class="muted small" style="margin-top:3px">'+visits+" visita(s) nesta sessão</p></div>"+
+        '<p class="muted small" style="margin-top:3px">'+visits+" visita(s) salvas</p></div>"+
         '<span class="badge'+(st.active?"":" off")+'">'+(st.active?"Ativa":"Inativa")+"</span></div>"+
         '<p style="margin-top:12px"><strong class="small">Setores ('+names.length+"):</strong> "+
         (names.length?names.map(function(n){return '<span class="chip">'+esc(n)+"</span>";}).join(""):'<span class="muted small">nenhum setor vinculado</span>')+"</p>"+
@@ -922,26 +1179,48 @@ function viewLojas(el){
       if(dup){toast("Já existe uma loja com esse nome.");return;}
       var ids=[];
       Array.prototype.forEach.call(document.querySelectorAll("[data-store-sector]"),function(c){
-        if(c.checked)ids.push(Number(c.getAttribute("data-store-sector")));
+        if(c.checked)ids.push(c.getAttribute("data-store-sector"));
       });
-      if(store){store.name=name;store.address=addr;store.sectorIds=ids;toast("Loja atualizada.");}
-      else{state.stores.push({id:uid(),name:name,address:addr,sectorIds:ids,active:true});toast("Loja criada nesta sessão.");}
-      closeModal();render();
+      var done=setBusy(document.getElementById("stSave"));
+      var req=store
+        ? api("stores?id=eq."+encodeURIComponent(store.id),{method:"PATCH",body:{name:name,address:addr,sector_ids:ids}})
+        : api("stores",{method:"POST",body:{name:name,address:addr,sector_ids:ids,active:true}});
+      req.then(function(rows){
+        var saved=mapStore(rows[0]);
+        if(store){
+          var pos=state.stores.findIndex(function(x){return x.id===store.id;});
+          if(pos>=0)state.stores[pos]=saved;
+          toast("Loja atualizada e salva no banco.");
+        }else{
+          state.stores.push(saved);
+          toast("Loja criada e salva no banco.");
+        }
+        closeModal();render();
+      }).catch(function(err){done();toastError("Não foi possível salvar a loja",err);});
     });
   }
   document.getElementById("newStore").addEventListener("click",function(){openForm(null);});
   var n2=document.getElementById("newStore2");if(n2)n2.addEventListener("click",function(){openForm(null);});
   Array.prototype.forEach.call(el.querySelectorAll("[data-edit-store]"),function(b){
-    b.addEventListener("click",function(){openForm(storeById(Number(b.getAttribute("data-edit-store"))));});
+    b.addEventListener("click",function(){openForm(storeById(b.getAttribute("data-edit-store")));});
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-toggle-store]"),function(b){
-    b.addEventListener("click",function(){var s=storeById(Number(b.getAttribute("data-toggle-store")));
-      s.active=!s.active;toast(s.active?"Loja ativada.":"Loja desativada.");render();});
+    b.addEventListener("click",function(){var s=storeById(b.getAttribute("data-toggle-store"));
+      var done=setBusy(b);
+      api("stores?id=eq."+encodeURIComponent(s.id),{method:"PATCH",body:{active:!s.active}}).then(function(rows){
+        var saved=mapStore(rows[0]);
+        var pos=state.stores.findIndex(function(x){return x.id===s.id;});
+        if(pos>=0)state.stores[pos]=saved;
+        toast(saved.active?"Loja ativada e salva no banco.":"Loja desativada e salva no banco.");render();
+      }).catch(function(err){done();toastError("Não foi possível alterar a loja",err);});});
   });
   Array.prototype.forEach.call(el.querySelectorAll("[data-del-store]"),function(b){
-    b.addEventListener("click",function(){var s=storeById(Number(b.getAttribute("data-del-store")));
-      confirmModal("Excluir loja?","A loja "+s.name+" sai do sistema. Visitas já registradas nesta sessão continuam no histórico com o nome dela.",function(){
-        state.stores=state.stores.filter(function(x){return x.id!==s.id;});toast("Loja excluída.");render();
+    b.addEventListener("click",function(){var s=storeById(b.getAttribute("data-del-store"));
+      confirmModal("Excluir loja?","A loja "+s.name+" sai do banco. Visitas já registradas continuam no histórico com o nome dela.",function(){
+        return api("stores?id=eq."+encodeURIComponent(s.id),{method:"DELETE"}).then(function(){
+          state.stores=state.stores.filter(function(x){return x.id!==s.id;});
+          toast("Loja excluída do banco.");render();
+        }).catch(function(err){toastError("Não foi possível excluir a loja",err);});
       });});
   });
 }
@@ -959,13 +1238,33 @@ function closeModal(){document.getElementById("modalRoot").innerHTML="";}
 function confirmModal(title,text,onYes){
   openModal("<h2>"+esc(title)+'</h2><p class="muted">'+esc(text)+"</p>"+
     '<div class="foot"><button class="btn" data-close>Cancelar</button><button class="btn danger" id="confirmYes">Excluir</button></div>');
-  document.getElementById("confirmYes").addEventListener("click",function(){closeModal();onYes();});
+  document.getElementById("confirmYes").addEventListener("click",function(){
+    var btn=document.getElementById("confirmYes");
+    var done=setBusy(btn,"Excluindo...");
+    var r;
+    try{r=onYes();}catch(e){done();toastError("Não foi possível excluir",e);return;}
+    if(r&&typeof r.then==="function"){r.then(function(){closeModal();},function(){done();});}
+    else closeModal();
+  });
 }
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeModal();document.body.classList.remove("menu-open");}});
 function render(){
   renderNav();
   var el=document.getElementById("view");
-  if(ui.view==="dashboard")viewDashboard(el);
+  if(ui.loading){
+    el.innerHTML=head("Carregando...","Buscando lojas, setores e visitas salvos no banco.")+
+      '<div class="empty"><div class="big">Carregando dados do banco...</div><p>Um instante.</p></div>';
+    return;
+  }
+  if(ui.loadError){
+    el.innerHTML=head("Não foi possível carregar","Os dados salvos não puderam ser buscados agora.")+
+      '<div class="error-box" role="alert">Erro ao conectar com o banco: '+esc(ui.loadError)+"</div>"+
+      '<button class="btn primary" id="retryLoad">Tentar de novo</button>';
+    document.getElementById("retryLoad").addEventListener("click",loadAll);
+    return;
+  }
+  if(ui.print)viewPrint(el);
+  else if(ui.view==="dashboard")viewDashboard(el);
   else if(ui.view==="ranking")viewRanking(el);
   else if(ui.view==="nova")viewNova(el);
   else if(ui.view==="historico")viewHistorico(el);
@@ -974,6 +1273,7 @@ function render(){
   else if(ui.view==="lojas")viewLojas(el);
 }
 render();
+loadAll();
 </script>
 </body>
 </html>
